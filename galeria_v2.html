@@ -201,6 +201,10 @@
     return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
 
+  function errText(e) {
+    return (e && e.message) ? e.message : String(e);
+  }
+
   // ============================================================
   // Camada nativa (Capacitor + plugin de mídia)
   // ============================================================
@@ -214,13 +218,8 @@
     return p;
   }
 
-  // Lê o resultado de permissão sem depender do nome exato do campo:
-  // considera liberado se algum valor for "granted" e nenhum for "denied" ou "prompt".
-  function permissionGranted(result) {
-    const s = JSON.stringify(result || {});
-    return s.includes('"granted"') && !s.includes('"denied"') && !s.includes('"prompt"');
-  }
-
+  // Carrega as mídias do celular. Se a permissão não estiver liberada,
+  // o plugin dá erro aqui, e isso serve de verificação.
   async function nativeLoad() {
     const plugin = mediaPlugin();
     const res = await plugin.getMedias({ quantity: 1000, types: 'all', sort: 'creationDate' });
@@ -235,7 +234,7 @@
   }
 
   // ============================================================
-  // Entrada: verifica acesso e mostra a tela de permissão se necessário
+  // Entrada
   // ============================================================
   function showGate(msg) {
     $('gate').classList.add('open');
@@ -253,21 +252,14 @@
       return;
     }
     try {
-      const plugin = mediaPlugin();
-      const status = await plugin.checkPermissions();
-      if (!permissionGranted(status)) {
-        items = [];
-        render();
-        showGate();
-        return;
-      }
       await nativeLoad();
       hideGate();
       render();
     } catch (e) {
+      // Sem permissão ainda: mostra a tela sem mensagem de erro
       items = [];
       render();
-      showGate('Erro ao verificar acesso: ' + (e && e.message ? e.message : e));
+      showGate();
     }
   }
 
@@ -278,17 +270,17 @@
     }
     try {
       const plugin = mediaPlugin();
-      const status = await plugin.requestPermissions();
-      if (!permissionGranted(status)) {
-        showGate('Permissão não liberada. Ative em Configurações > Apps > Galeria > Permissões.');
-        return;
-      }
+      await plugin.requestPermissions();
+    } catch (e) {
+      // Ignora: o carregamento abaixo confirma se deu certo
+    }
+    try {
       await nativeLoad();
       hideGate();
       render();
       toast('Acesso liberado');
     } catch (e) {
-      showGate('Erro ao pedir permissão: ' + (e && e.message ? e.message : e));
+      showGate('Não consegui acessar as mídias. Detalhe: ' + errText(e));
     }
   });
 
