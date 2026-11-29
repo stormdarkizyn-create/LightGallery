@@ -19,7 +19,6 @@
   html, body { height: 100%; background: var(--bg); color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
 
-  /* ---------- Topo ---------- */
   header {
     position: fixed; top: 0; left: 0; right: 0; z-index: 10;
     padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 10px;
@@ -35,7 +34,6 @@
   }
   .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-  /* ---------- Grade ---------- */
   main {
     height: 100%;
     padding: calc(env(safe-area-inset-top, 0px) + 100px) 2px calc(env(safe-area-inset-bottom, 0px) + 20px);
@@ -54,7 +52,6 @@
   }
   .empty .big { font-size: 48px; margin-bottom: 12px; }
 
-  /* ---------- Tela de permissão ---------- */
   .gate {
     position: fixed; inset: 0; z-index: 40; background: var(--bg);
     display: none; flex-direction: column; align-items: center; justify-content: center;
@@ -64,13 +61,12 @@
   .gate .icon { font-size: 56px; margin-bottom: 18px; }
   .gate h2 { font-size: 20px; margin-bottom: 10px; }
   .gate p { color: var(--muted); font-size: 15px; line-height: 1.5; max-width: 320px; }
-  .gate .msg { color: var(--danger); font-size: 14px; margin-top: 14px; min-height: 20px; }
+  .gate .msg { color: var(--danger); font-size: 13px; margin-top: 14px; min-height: 20px; line-height: 1.4; max-width: 340px; word-break: break-word; }
   .gate .btn-main {
     margin-top: 24px; width: 100%; max-width: 320px; border: none; border-radius: 12px;
     padding: 14px; font-size: 16px; font-weight: 700; background: var(--accent); color: #fff; cursor: pointer;
   }
 
-  /* ---------- Visualizador ---------- */
   .viewer {
     position: fixed; inset: 0; z-index: 50; background: #000;
     display: none; flex-direction: column;
@@ -96,7 +92,6 @@
   .btn:disabled { opacity: .35; }
   .btn.danger { color: var(--danger); }
 
-  /* ---------- Modal de álbum ---------- */
   .modal-bg {
     position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.6);
     display: none; align-items: flex-end; justify-content: center;
@@ -131,7 +126,6 @@
 </head>
 <body>
 
-<!-- Tela de permissão: aparece na entrada e sempre que o acesso não estiver liberado -->
 <div class="gate" id="gate">
   <div class="icon">🖼️</div>
   <h2>Acesso às suas mídias</h2>
@@ -151,12 +145,11 @@
 
 <input type="file" id="fileInput" accept="image/*,video/*" multiple>
 
-<!-- Visualizador em tela cheia -->
 <div class="viewer" id="viewer">
   <div class="viewer-top">
     <button class="btn" id="btnClose">✕</button>
     <span class="counter" id="counter"></span>
-    <button class="btn" id="btnViewFav">♥ Favoritar</button>
+    <button class="btn" id="btnViewFav">♡ Favoritar</button>
   </div>
   <div class="viewer-stage" id="stage">
     <img id="viewImg" alt="">
@@ -170,7 +163,6 @@
   </div>
 </div>
 
-<!-- Modal de álbuns -->
 <div class="modal-bg" id="albumModal">
   <div class="modal">
     <h2>Adicionar a álbum</h2>
@@ -188,17 +180,12 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  // ============================================================
-  // Estado
-  // Cada item: { id, name, url, type: 'image' | 'video', fav, albums: Set }
-  // ============================================================
   let items = [];
-  let albums = [];                              // nomes de álbuns
-  let filter = { type: 'all', value: null };    // all | fav | album
+  let albums = [];
+  let filter = { type: 'all', value: null };
   let visible = [];
   let currentIndex = -1;
   let nextId = 1;
-  let gateOpen = false;
 
   const $ = (id) => document.getElementById(id);
 
@@ -215,36 +202,23 @@
   }
 
   // ============================================================
-  // Camada nativa (Capacitor)
-  // No APK, usamos o plugin de mídia para listar o acervo do celular.
-  // No navegador não é possível listar a galeria inteira, então o
-  // botão de permissão abre o seletor de arquivos como alternativa.
+  // Camada nativa (Capacitor + plugin de mídia)
   // ============================================================
   function isNative() {
     return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   }
 
   function mediaPlugin() {
-    return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Media;
+    const p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Media;
+    if (!p) throw new Error('Plugin de mídia não encontrado no app.');
+    return p;
   }
 
-  // Normaliza a resposta do plugin: ajuste aqui se o formato da versão usada for outro.
-  function isGranted(result) {
-    return !!(result && (result.photos === 'granted' || result.granted === true || result.status === 'granted'));
-  }
-
-  async function nativeCheck() {
-    const plugin = mediaPlugin();
-    if (!plugin) return false;
-    try { return isGranted(await plugin.checkPermissions()); }
-    catch (e) { return false; }
-  }
-
-  async function nativeRequest() {
-    const plugin = mediaPlugin();
-    if (!plugin) return false;
-    try { return isGranted(await plugin.requestPermissions()); }
-    catch (e) { return false; }
+  // Lê o resultado de permissão sem depender do nome exato do campo:
+  // considera liberado se algum valor for "granted" e nenhum for "denied" ou "prompt".
+  function permissionGranted(result) {
+    const s = JSON.stringify(result || {});
+    return s.includes('"granted"') && !s.includes('"denied"') && !s.includes('"prompt"');
   }
 
   async function nativeLoad() {
@@ -261,55 +235,63 @@
   }
 
   // ============================================================
-  // Permissão: tela de entrada e revalidação
+  // Entrada: verifica acesso e mostra a tela de permissão se necessário
   // ============================================================
   function showGate(msg) {
-    gateOpen = true;
     $('gate').classList.add('open');
     $('gateMsg').textContent = msg || '';
   }
 
   function hideGate() {
-    gateOpen = false;
     $('gate').classList.remove('open');
     $('gateMsg').textContent = '';
   }
 
   async function ensureAccess() {
-    if (isNative()) {
-      if (await nativeCheck()) {
-        await nativeLoad();
-        hideGate();
-        render();
-      } else {
-        items = [];
-        showGate();
-        render();
-      }
-    } else {
-      // Navegador: nada a verificar, a galeria começa vazia até o usuário escolher arquivos
+    if (!isNative()) {
       showGate();
+      return;
+    }
+    try {
+      const plugin = mediaPlugin();
+      const status = await plugin.checkPermissions();
+      if (!permissionGranted(status)) {
+        items = [];
+        render();
+        showGate();
+        return;
+      }
+      await nativeLoad();
+      hideGate();
+      render();
+    } catch (e) {
+      items = [];
+      render();
+      showGate('Erro ao verificar acesso: ' + (e && e.message ? e.message : e));
     }
   }
 
   $('btnPermit').addEventListener('click', async () => {
-    if (isNative()) {
-      const granted = await nativeRequest();
-      if (granted) {
-        await nativeLoad();
-        hideGate();
-        render();
-        toast('Acesso liberado');
-      } else {
-        $('gateMsg').textContent = 'Permissão negada. Ative em Configurações > Apps > Galeria > Permissões.';
-      }
-    } else {
+    if (!isNative()) {
       $('fileInput').click();
+      return;
+    }
+    try {
+      const plugin = mediaPlugin();
+      const status = await plugin.requestPermissions();
+      if (!permissionGranted(status)) {
+        showGate('Permissão não liberada. Ative em Configurações > Apps > Galeria > Permissões.');
+        return;
+      }
+      await nativeLoad();
+      hideGate();
+      render();
+      toast('Acesso liberado');
+    } catch (e) {
+      showGate('Erro ao pedir permissão: ' + (e && e.message ? e.message : e));
     }
   });
 
-  // Quando o usuário volta das configurações (ou o app volta ao primeiro plano),
-  // revalida a permissão. Se foi desativada, a tela aparece de novo.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && isNative()) ensureAccess();
   });
@@ -371,9 +353,7 @@
     renderGrid();
   }
 
-  // ============================================================
-  // Navegador: escolha de arquivos (fallback fora do APK)
-  // ============================================================
+  // Navegador: escolha de arquivos
   $('fileInput').addEventListener('change', e => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
@@ -471,7 +451,6 @@
     toast('Item removido da Galeria');
   });
 
-  // Gestos de deslize
   let touchStartX = null;
   $('stage').addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
   $('stage').addEventListener('touchend', e => {
@@ -529,7 +508,6 @@
     toast(`Álbum “${name}” criado`);
   });
 
-  // Teclado (navegador de desktop)
   document.addEventListener('keydown', e => {
     if (!$('viewer').classList.contains('open')) return;
     if (e.key === 'ArrowLeft') go(-1);
@@ -537,8 +515,6 @@
     if (e.key === 'Escape') closeViewer();
   });
 
-  // ============================================================
-  // Início
   // ============================================================
   render();
   ensureAccess();
