@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f0f12">
+<title>Galeria</title>
+<style>
+  :root {
+    --bg: #0f0f12;
+    --surface: #1a1a20;
+    --text: #f2f2f5;
+    --muted: #8a8a96;
+    --accent: #7c5cff;
+    --danger: #ff5c7a;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+
+  /* ---------- Topo ---------- */
+  header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 10px;
+    background: rgba(15,15,18,.92); backdrop-filter: blur(10px);
+    border-bottom: 1px solid #22222a;
+  }
+  h1 { font-size: 20px; font-weight: 700; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; margin-top: 10px; padding-bottom: 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto; border: 1px solid #2a2a33; background: var(--surface); color: var(--muted);
+    border-radius: 999px; padding: 6px 13px; font-size: 13px; cursor: pointer;
+  }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* ---------- Grade ---------- */
+  main {
+    height: 100%;
+    padding: calc(env(safe-area-inset-top, 0px) + 100px) 2px calc(env(safe-area-inset-bottom, 0px) + 20px);
+    overflow-y: auto;
+  }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+  .thumb { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--surface); cursor: pointer; }
+  .thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .thumb .badge {
+    position: absolute; bottom: 4px; left: 5px; font-size: 11px; color: #fff;
+    text-shadow: 0 1px 3px #000; font-weight: 600;
+  }
+  .thumb .badge.fav { left: auto; right: 5px; font-size: 14px; }
+  .empty {
+    grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 80px 20px; line-height: 1.5;
+  }
+  .empty .big { font-size: 48px; margin-bottom: 12px; }
+
+  /* ---------- Tela de permissão ---------- */
+  .gate {
+    position: fixed; inset: 0; z-index: 40; background: var(--bg);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    padding: 32px 24px; text-align: center;
+  }
+  .gate.open { display: flex; }
+  .gate .icon { font-size: 56px; margin-bottom: 18px; }
+  .gate h2 { font-size: 20px; margin-bottom: 10px; }
+  .gate p { color: var(--muted); font-size: 15px; line-height: 1.5; max-width: 320px; }
+  .gate .msg { color: var(--danger); font-size: 14px; margin-top: 14px; min-height: 20px; }
+  .gate .btn-main {
+    margin-top: 24px; width: 100%; max-width: 320px; border: none; border-radius: 12px;
+    padding: 14px; font-size: 16px; font-weight: 700; background: var(--accent); color: #fff; cursor: pointer;
+  }
+
+  /* ---------- Visualizador ---------- */
+  .viewer {
+    position: fixed; inset: 0; z-index: 50; background: #000;
+    display: none; flex-direction: column;
+  }
+  .viewer.open { display: flex; }
+  .viewer-top, .viewer-bottom {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 14px; background: rgba(0,0,0,.6);
+  }
+  .viewer-top { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
+  .viewer-bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); flex-wrap: wrap; }
+  .viewer-stage {
+    flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: pan-y;
+  }
+  .viewer-stage img, .viewer-stage video {
+    max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none;
+  }
+  .counter { font-size: 14px; color: var(--muted); }
+  .btn {
+    border: none; border-radius: 10px; padding: 8px 12px; font-size: 13px;
+    background: var(--surface); color: var(--text); cursor: pointer; font-weight: 600;
+  }
+  .btn:disabled { opacity: .35; }
+  .btn.danger { color: var(--danger); }
+
+  /* ---------- Modal de álbum ---------- */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.6);
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 480px; background: var(--surface); border-radius: 18px 18px 0 0;
+    padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  }
+  .modal h2 { font-size: 17px; margin-bottom: 12px; }
+  .album-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 6px; border-bottom: 1px solid #2a2a33; cursor: pointer; font-size: 15px;
+  }
+  .album-item .check { color: var(--accent); font-weight: 700; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  .row .btn { padding: 11px 14px; font-size: 14px; }
+  .row .btn.primary { background: var(--accent); color: #fff; }
+  input[type=text] {
+    flex: 1; background: var(--bg); border: 1px solid #2a2a33; color: var(--text);
+    border-radius: 10px; padding: 10px 12px; font-size: 15px; outline: none;
+  }
+  input[type=file] { display: none; }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+    transform: translateX(-50%); background: #2a2a33; color: var(--text);
+    padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 80;
+    opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- Tela de permissão: aparece na entrada e sempre que o acesso não estiver liberado -->
+<div class="gate" id="gate">
+  <div class="icon">🖼️</div>
+  <h2>Acesso às suas mídias</h2>
+  <p>Para mostrar suas fotos, GIFs e vídeos, a Galeria precisa de permissão para acessar o armazenamento do celular.</p>
+  <button class="btn-main" id="btnPermit">Permitir acesso</button>
+  <div class="msg" id="gateMsg"></div>
+</div>
+
+<header>
+  <h1>Galeria</h1>
+  <div class="chips" id="chips"></div>
+</header>
+
+<main>
+  <div class="grid" id="grid"></div>
+</main>
+
+<input type="file" id="fileInput" accept="image/*,video/*" multiple>
+
+<!-- Visualizador em tela cheia -->
+<div class="viewer" id="viewer">
+  <div class="viewer-top">
+    <button class="btn" id="btnClose">✕</button>
+    <span class="counter" id="counter"></span>
+    <button class="btn" id="btnViewFav">♥ Favoritar</button>
+  </div>
+  <div class="viewer-stage" id="stage">
+    <img id="viewImg" alt="">
+    <video id="viewVideo" controls playsinline></video>
+  </div>
+  <div class="viewer-bottom">
+    <button class="btn" id="btnPrev">‹ Anterior</button>
+    <button class="btn" id="btnAlbum">Álbuns</button>
+    <button class="btn danger" id="btnRemove">Remover</button>
+    <button class="btn" id="btnNext">Próxima ›</button>
+  </div>
+</div>
+
+<!-- Modal de álbuns -->
+<div class="modal-bg" id="albumModal">
+  <div class="modal">
+    <h2>Adicionar a álbum</h2>
+    <div id="albumList"></div>
+    <div class="row">
+      <input type="text" id="newAlbumName" placeholder="Novo álbum...">
+      <button class="btn primary" id="btnCreateAlbum">Criar</button>
+    </div>
+    <div class="row">
+      <button class="btn" style="flex:1" id="btnCloseAlbum">Concluir</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ============================================================
+  // Estado
+  // Cada item: { id, name, url, type: 'image' | 'video', fav, albums: Set }
+  // ============================================================
+  let items = [];
+  let albums = [];                              // nomes de álbuns
+  let filter = { type: 'all', value: null };    // all | fav | album
+  let visible = [];
+  let currentIndex = -1;
+  let nextId = 1;
+  let gateOpen = false;
+
+  const $ = (id) => document.getElementById(id);
+
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // ============================================================
+  // Camada nativa (Capacitor)
+  // No APK, usamos o plugin de mídia para listar o acervo do celular.
+  // No navegador não é possível listar a galeria inteira, então o
+  // botão de permissão abre o seletor de arquivos como alternativa.
+  // ============================================================
+  function isNative() {
+    return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  }
+
+  function mediaPlugin() {
+    return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Media;
+  }
+
+  // Normaliza a resposta do plugin: ajuste aqui se o formato da versão usada for outro.
+  function isGranted(result) {
+    return !!(result && (result.photos === 'granted' || result.granted === true || result.status === 'granted'));
+  }
+
+  async function nativeCheck() {
+    const plugin = mediaPlugin();
+    if (!plugin) return false;
+    try { return isGranted(await plugin.checkPermissions()); }
+    catch (e) { return false; }
+  }
+
+  async function nativeRequest() {
+    const plugin = mediaPlugin();
+    if (!plugin) return false;
+    try { return isGranted(await plugin.requestPermissions()); }
+    catch (e) { return false; }
+  }
+
+  async function nativeLoad() {
+    const plugin = mediaPlugin();
+    const res = await plugin.getMedias({ quantity: 1000, types: 'all', sort: 'creationDate' });
+    const list = (res && res.medias) || [];
+    items = list.map(m => {
+      const path = m.path || m.webPath || m.identifier;
+      const url = window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(path) : path;
+      const name = m.fileName || m.name || '';
+      const isVideo = m.mediaType === 'video' || /\.(mp4|mov|webm|3gp|mkv)$/i.test(name);
+      return { id: nextId++, name, url, type: isVideo ? 'video' : 'image', fav: false, albums: new Set() };
+    });
+  }
+
+  // ============================================================
+  // Permissão: tela de entrada e revalidação
+  // ============================================================
+  function showGate(msg) {
+    gateOpen = true;
+    $('gate').classList.add('open');
+    $('gateMsg').textContent = msg || '';
+  }
+
+  function hideGate() {
+    gateOpen = false;
+    $('gate').classList.remove('open');
+    $('gateMsg').textContent = '';
+  }
+
+  async function ensureAccess() {
+    if (isNative()) {
+      if (await nativeCheck()) {
+        await nativeLoad();
+        hideGate();
+        render();
+      } else {
+        items = [];
+        showGate();
+        render();
+      }
+    } else {
+      // Navegador: nada a verificar, a galeria começa vazia até o usuário escolher arquivos
+      showGate();
+    }
+  }
+
+  $('btnPermit').addEventListener('click', async () => {
+    if (isNative()) {
+      const granted = await nativeRequest();
+      if (granted) {
+        await nativeLoad();
+        hideGate();
+        render();
+        toast('Acesso liberado');
+      } else {
+        $('gateMsg').textContent = 'Permissão negada. Ative em Configurações > Apps > Galeria > Permissões.';
+      }
+    } else {
+      $('fileInput').click();
+    }
+  });
+
+  // Quando o usuário volta das configurações (ou o app volta ao primeiro plano),
+  // revalida a permissão. Se foi desativada, a tela aparece de novo.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isNative()) ensureAccess();
+  });
+
+  // ============================================================
+  // Filtros e grade
+  // ============================================================
+  function computeVisible() {
+    if (filter.type === 'fav') visible = items.filter(p => p.fav);
+    else if (filter.type === 'album') visible = items.filter(p => p.albums.has(filter.value));
+    else visible = items.slice();
+  }
+
+  function renderChips() {
+    const chips = [
+      { label: 'Todas', type: 'all' },
+      { label: '♥ Favoritas', type: 'fav' },
+      ...albums.map(a => ({ label: a, type: 'album', value: a }))
+    ];
+    $('chips').innerHTML = chips.map(c => {
+      const active = filter.type === c.type && filter.value === (c.value ?? null);
+      return `<button class="chip ${active ? 'active' : ''}" data-type="${c.type}" data-value="${escapeHtml(c.value ?? '')}">${escapeHtml(c.label)}</button>`;
+    }).join('');
+  }
+
+  $('chips').addEventListener('click', e => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    filter = { type: btn.dataset.type, value: btn.dataset.type === 'album' ? btn.dataset.value : null };
+    render();
+  });
+
+  function renderGrid() {
+    computeVisible();
+    const grid = $('grid');
+    if (visible.length === 0) {
+      grid.innerHTML = `<div class="empty">
+        <div class="big">📭</div>
+        ${items.length === 0 ? 'Nenhuma foto, GIF ou vídeo encontrado.' : 'Nada aqui ainda.'}
+      </div>`;
+      return;
+    }
+    grid.innerHTML = visible.map((p, i) => {
+      const media = p.type === 'video'
+        ? `<video src="${p.url}" muted preload="metadata"></video><span class="badge">▶</span>`
+        : `<img src="${p.url}" loading="lazy" alt="${escapeHtml(p.name)}">`;
+      return `<div class="thumb" data-i="${i}">${media}${p.fav ? '<span class="badge fav">♥</span>' : ''}</div>`;
+    }).join('');
+  }
+
+  $('grid').addEventListener('click', e => {
+    const t = e.target.closest('.thumb');
+    if (!t) return;
+    openViewer(parseInt(t.dataset.i, 10));
+  });
+
+  function render() {
+    renderChips();
+    renderGrid();
+  }
+
+  // ============================================================
+  // Navegador: escolha de arquivos (fallback fora do APK)
+  // ============================================================
+  $('fileInput').addEventListener('change', e => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    for (const f of files) {
+      items.push({
+        id: nextId++,
+        name: f.name,
+        url: URL.createObjectURL(f),
+        type: f.type.startsWith('video') ? 'video' : 'image',
+        fav: false,
+        albums: new Set()
+      });
+    }
+    e.target.value = '';
+    hideGate();
+    render();
+    toast(`${files.length} arquivo(s) carregado(s)`);
+  });
+
+  // ============================================================
+  // Visualizador
+  // ============================================================
+  function currentItem() { return visible[currentIndex]; }
+
+  function openViewer(i) {
+    currentIndex = i;
+    $('viewer').classList.add('open');
+    showCurrent();
+  }
+
+  function closeViewer() {
+    const v = $('viewVideo');
+    v.pause();
+    v.removeAttribute('src');
+    $('viewer').classList.remove('open');
+    currentIndex = -1;
+  }
+
+  function showCurrent() {
+    const p = currentItem();
+    if (!p) { closeViewer(); return; }
+    const img = $('viewImg');
+    const vid = $('viewVideo');
+    if (p.type === 'video') {
+      img.style.display = 'none';
+      vid.style.display = 'block';
+      vid.src = p.url;
+    } else {
+      vid.pause();
+      vid.removeAttribute('src');
+      vid.style.display = 'none';
+      img.style.display = 'block';
+      img.src = p.url;
+      img.alt = p.name;
+    }
+    $('counter').textContent = `${currentIndex + 1} / ${visible.length}`;
+    $('btnViewFav').textContent = p.fav ? '♥ Favoritada' : '♡ Favoritar';
+    $('btnViewFav').style.color = p.fav ? 'var(--danger)' : '';
+    $('btnPrev').disabled = currentIndex <= 0;
+    $('btnNext').disabled = currentIndex >= visible.length - 1;
+  }
+
+  function go(delta) {
+    const n = currentIndex + delta;
+    if (n < 0 || n >= visible.length) return;
+    currentIndex = n;
+    showCurrent();
+  }
+
+  $('btnPrev').addEventListener('click', () => go(-1));
+  $('btnNext').addEventListener('click', () => go(1));
+  $('btnClose').addEventListener('click', closeViewer);
+
+  $('btnViewFav').addEventListener('click', () => {
+    const p = currentItem();
+    if (!p) return;
+    p.fav = !p.fav;
+    showCurrent();
+    renderGrid();
+    toast(p.fav ? 'Adicionada aos favoritos' : 'Removida dos favoritos');
+  });
+
+  $('btnRemove').addEventListener('click', () => {
+    const p = currentItem();
+    if (!p) return;
+    if (!confirm('Remover este item da Galeria? O arquivo original não será apagado do celular.')) return;
+    if (p.url.startsWith('blob:')) URL.revokeObjectURL(p.url);
+    items = items.filter(x => x.id !== p.id);
+    render();
+    if (visible.length === 0) { closeViewer(); }
+    else {
+      currentIndex = Math.min(currentIndex, visible.length - 1);
+      showCurrent();
+    }
+    toast('Item removido da Galeria');
+  });
+
+  // Gestos de deslize
+  let touchStartX = null;
+  $('stage').addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
+  $('stage').addEventListener('touchend', e => {
+    if (touchStartX === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    touchStartX = null;
+    if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+  });
+
+  // ============================================================
+  // Álbuns
+  // ============================================================
+  $('btnAlbum').addEventListener('click', () => {
+    renderAlbumList();
+    $('albumModal').classList.add('open');
+  });
+  $('btnCloseAlbum').addEventListener('click', () => $('albumModal').classList.remove('open'));
+
+  function renderAlbumList() {
+    const p = currentItem();
+    if (albums.length === 0) {
+      $('albumList').innerHTML = '<p style="color:var(--muted);font-size:14px;padding:6px 0;">Nenhum álbum ainda. Crie um abaixo.</p>';
+      return;
+    }
+    $('albumList').innerHTML = albums.map(a => {
+      const on = p && p.albums.has(a);
+      return `<div class="album-item" data-album="${escapeHtml(a)}">
+        <span>${escapeHtml(a)}</span>
+        <span class="check">${on ? '✓' : ''}</span>
+      </div>`;
+    }).join('');
+  }
+
+  $('albumList').addEventListener('click', e => {
+    const item = e.target.closest('.album-item');
+    const p = currentItem();
+    if (!item || !p) return;
+    const name = item.dataset.album;
+    if (p.albums.has(name)) p.albums.delete(name);
+    else p.albums.add(name);
+    renderAlbumList();
+    renderGrid();
+  });
+
+  $('btnCreateAlbum').addEventListener('click', () => {
+    const name = $('newAlbumName').value.trim();
+    if (!name) return;
+    if (albums.includes(name)) { toast('Esse álbum já existe'); return; }
+    albums.push(name);
+    $('newAlbumName').value = '';
+    const p = currentItem();
+    if (p) p.albums.add(name);
+    renderAlbumList();
+    render();
+    toast(`Álbum “${name}” criado`);
+  });
+
+  // Teclado (navegador de desktop)
+  document.addEventListener('keydown', e => {
+    if (!$('viewer').classList.contains('open')) return;
+    if (e.key === 'ArrowLeft') go(-1);
+    if (e.key === 'ArrowRight') go(1);
+    if (e.key === 'Escape') closeViewer();
+  });
+
+  // ============================================================
+  // Início
+  // ============================================================
+  render();
+  ensureAccess();
+</script>
+</body>
+</html>
