@@ -210,6 +210,26 @@ jobs:
                   }
               }
 
+              // Descobre se o id é imagem ou vídeo e devolve o endereço da tabela certa
+              private Uri mediaUri(long id) {
+                  Uri files = MediaStore.Files.getContentUri("external");
+                  int type = MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE;
+                  try (Cursor c = getContext().getContentResolver().query(
+                          files,
+                          new String[]{MediaStore.Files.FileColumns.MEDIA_TYPE},
+                          MediaStore.Files.FileColumns._ID + "=?",
+                          new String[]{String.valueOf(id)},
+                          null)) {
+                      if (c != null && c.moveToFirst()) type = c.getInt(0);
+                  } catch (Exception e) {
+                      // mantém o padrão de imagem
+                  }
+                  Uri base = (type == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO)
+                      ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                      : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                  return ContentUris.withAppendedId(base, id);
+              }
+
               @PluginMethod
               public void deleteMedia(PluginCall call) {
                   if (!hasAccess()) {
@@ -225,11 +245,10 @@ jobs:
                       return;
                   }
                   ContentResolver cr = getContext().getContentResolver();
-                  Uri collection = MediaStore.Files.getContentUri("external");
                   List<Uri> uris = new ArrayList<>();
                   try {
                       for (int i = 0; i < ids.length(); i++) {
-                          uris.add(ContentUris.withAppendedId(collection, ids.getLong(i)));
+                          uris.add(mediaUri(ids.getLong(i)));
                       }
                   } catch (Exception e) {
                       call.reject("IDs inválidos: " + e.getMessage());
