@@ -120,14 +120,16 @@ jobs:
                       call.reject("Permissão não concedida");
                       return;
                   }
-                  int limit = call.getData().optInt("quantity", 1000);
+                  int limit = call.getData().optInt("quantity", 2000);
                   JSArray medias = new JSArray();
                   Uri collection = MediaStore.Files.getContentUri("external");
                   String[] projection = {
                       MediaStore.Files.FileColumns._ID,
                       MediaStore.Files.FileColumns.DISPLAY_NAME,
                       MediaStore.Files.FileColumns.MEDIA_TYPE,
-                      MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME
+                      MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME,
+                      MediaStore.Files.FileColumns.DATE_TAKEN,
+                      MediaStore.Files.FileColumns.DATE_ADDED
                   };
                   String selection = MediaStore.Files.FileColumns.MIME_TYPE + " IN (?,?,?,?,?)";
                   String[] args = {"image/jpeg", "image/jpg", "image/png", "image/gif", "video/mp4"};
@@ -138,9 +140,14 @@ jobs:
                           int nameCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME);
                           int typeCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE);
                           int bucketCol = c.getColumnIndex(MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME);
+                          int takenCol = c.getColumnIndex(MediaStore.Files.FileColumns.DATE_TAKEN);
+                          int addedCol = c.getColumnIndex(MediaStore.Files.FileColumns.DATE_ADDED);
                           while (c.moveToNext() && medias.length() < limit) {
                               long id = c.getLong(idCol);
                               int type = c.getInt(typeCol);
+                              long taken = (takenCol >= 0 && !c.isNull(takenCol)) ? c.getLong(takenCol) : 0L;
+                              long added = (addedCol >= 0 && !c.isNull(addedCol)) ? c.getLong(addedCol) : 0L;
+                              long date = taken > 0 ? taken : added * 1000L;
                               Uri uri = ContentUris.withAppendedId(collection, id);
                               JSObject item = new JSObject();
                               item.put("id", id);
@@ -148,6 +155,7 @@ jobs:
                               item.put("fileName", c.getString(nameCol));
                               item.put("mediaType", type == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO ? "video" : "image");
                               item.put("bucket", (bucketCol >= 0 && !c.isNull(bucketCol)) ? c.getString(bucketCol) : "");
+                              item.put("date", date);
                               medias.put(item);
                           }
                       }
@@ -208,6 +216,17 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(GalleryMediaPlugin.class);
                   super.onCreate(savedInstanceState);
+              }
+
+              @Override
+              public void onBackPressed() {
+                  getBridge().getWebView().evaluateJavascript(
+                      "(function(){ return (typeof window.galeriaBack === 'function') ? window.galeriaBack() : false; })()",
+                      value -> {
+                          if (!"true".equals(value)) {
+                              finish();
+                          }
+                      });
               }
           }
           JAVA
