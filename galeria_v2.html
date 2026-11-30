@@ -40,8 +40,8 @@
     overflow-y: auto;
   }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-  .thumb { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--surface); cursor: pointer; }
-  .thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .thumb { position: relative; aspect-ratio: 1; overflow: hidden; background: #1c1c24; cursor: pointer; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
   .thumb .badge {
     position: absolute; bottom: 4px; left: 5px; font-size: 11px; color: #fff;
     text-shadow: 0 1px 3px #000; font-weight: 600;
@@ -181,12 +181,20 @@
 
 <script>
   // ============================================================
+  // Categorias automáticas, pelo nome da pasta de origem no celular
+  // ============================================================
+  const CATS = [
+    { id: 'screenshots', label: 'Capturas de tela', test: p => /captur|screenshot/i.test(p.bucket) },
+    { id: 'downloads',   label: 'Downloads',        test: p => /^downloads?$/i.test((p.bucket || '').trim()) },
+    { id: 'whatsapp',    label: 'WhatsApp',         test: p => /whatsapp/i.test(p.bucket) }
+  ];
+
+  // ============================================================
   // Estado
-  // items: mídias carregadas nesta sessão (key = caminho estável do arquivo)
-  // state: favoritos e álbuns, salvos no aparelho (localStorage)
   // ============================================================
   const STORE_KEY = 'galeria_estado_v1';
   let items = [];
+  let itemMap = new Map();
   let state = loadState();
   let filter = { type: 'all', value: null };
   let visible = [];
@@ -259,12 +267,64 @@
     const res = await getPlugin().getMedias({ quantity: 1000 });
     const list = (res && res.medias) || [];
     items = list.map(m => {
-      const path = m.path || m.webPath || m.identifier;
+      const path = m.path;
       const url = window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(path) : path;
-      const name = m.fileName || m.name || '';
+      const name = m.fileName || '';
       const isVideo = m.mediaType === 'video' || /\.(mp4|mov|webm|3gp|mkv)$/i.test(name);
-      return { id: nextId++, key: path, name, url, type: isVideo ? 'video' : 'image' };
+      return {
+        id: nextId++, key: path, mid: m.id, bucket: m.bucket || '',
+        name, url, type: isVideo ? 'video' : 'image'
+      };
     });
+  }
+
+  // ============================================================
+  // Miniaturas: carregadas sob demanda, com fila limitada
+  // ============================================================
+  const MAX_THUMB = 4;
+  let thumbActive = 0;
+  const thumbQueue = [];
+  const thumbObserver = ('IntersectionObserver' in window)
+    ? new IntersectionObserver(onThumbVisible, { rootMargin: '300px' })
+    : null;
+
+  function onThumbVisible(entries) {
+    for (const en of entries) {
+      if (!en.isIntersecting) continue;
+      thumbObserver.unobserve(en.target);
+      const p = itemMap.get(Number(en.target.dataset.id));
+      if (p) requestThumb(p, en.target.querySelector('img'));
+    }
+  }
+
+  function requestThumb(p, img) {
+    if (p.thumb) { img.src = p.thumb; return; }
+    if (!isNative()) {
+      if (p.type === 'image') img.src = p.url;
+      return;
+    }
+    thumbQueue.push({ p, img });
+    pumpThumbs();
+  }
+
+  function pumpThumbs() {
+    while (thumbActive < MAX_THUMB && thumbQueue.length) {
+      const { p, img } = thumbQueue.shift();
+      if (p.thumb) { if (img.isConnected) img.src = p.thumb; continue; }
+      thumbActive++;
+      getPlugin().getThumbnail({ id: p.mid, type: p.type })
+        .then(r => {
+          p.thumb = r.data;
+          if (img.isConnected) img.src = p.thumb;
+        })
+        .catch(() => {
+          if (p.type === 'image' && img.isConnected) img.src = p.url;
+        })
+        .finally(() => {
+          thumbActive--;
+          pumpThumbs();
+        });
+    }
   }
 
   // ============================================================
@@ -324,6 +384,10 @@
   function computeVisible() {
     if (filter.type === 'fav') visible = items.filter(isFav);
     else if (filter.type === 'album') visible = items.filter(p => inAlbum(p, filter.value));
+    else if (filter.type === 'cat') {
+      const c = CATS.find(x => x.id === filter.value);
+      visible = c ? items.filter(c.test) : [];
+    }
     else visible = items.slice();
   }
 
@@ -331,6 +395,7 @@
     const chips = [
       { label: 'Todas', type: 'all' },
       { label: '♥ Favoritas', type: 'fav' },
+      ...CATS.map(c => ({ label: c.label, type: 'cat', value: c.id })),
       ...albumNames().map(a => ({ label: a, type: 'album', value: a }))
     ];
     $('chips').innerHTML = chips.map(c => {
@@ -342,13 +407,18 @@
   $('chips').addEventListener('click', e => {
     const btn = e.target.closest('.chip');
     if (!btn) return;
-    filter = { type: btn.dataset.type, value: btn.dataset.type === 'album' ? btn.dataset.value : null };
+    const t = btn.dataset.type;
+    filter = { type: t, value: (t === 'album' || t === 'cat') ? btn.dataset.value : null };
     render();
   });
 
   function renderGrid() {
     computeVisible();
+    itemMap = new Map(visible.map(p => [p.id, p]));
     const grid = $('grid');
+    if (thumbObserver) thumbObserver.disconnect();
+    thumbQueue.length = 0;
+
     if (visible.length === 0) {
       grid.innerHTML = `<div class="empty">
         <div class="big">📭</div>
@@ -356,18 +426,29 @@
       </div>`;
       return;
     }
-    grid.innerHTML = visible.map((p, i) => {
-      const media = p.type === 'video'
-        ? `<video src="${p.url}" muted preload="metadata"></video><span class="badge">▶</span>`
-        : `<img src="${p.url}" loading="lazy" alt="${escapeHtml(p.name)}">`;
-      return `<div class="thumb" data-i="${i}">${media}${isFav(p) ? '<span class="badge fav">♥</span>' : ''}</div>`;
-    }).join('');
+
+    grid.innerHTML = visible.map(p => `
+      <div class="thumb" data-id="${p.id}">
+        <img alt="" decoding="async">
+        ${p.type === 'video' ? '<span class="badge">▶</span>' : ''}
+        ${isFav(p) ? '<span class="badge fav">♥</span>' : ''}
+      </div>`).join('');
+
+    grid.querySelectorAll('.thumb').forEach(el => {
+      const p = itemMap.get(Number(el.dataset.id));
+      if (!p) return;
+      if (p.thumb) el.querySelector('img').src = p.thumb;
+      if (thumbObserver) thumbObserver.observe(el);
+      else requestThumb(p, el.querySelector('img'));
+    });
   }
 
   $('grid').addEventListener('click', e => {
     const t = e.target.closest('.thumb');
     if (!t) return;
-    openViewer(parseInt(t.dataset.i, 10));
+    const p = itemMap.get(Number(t.dataset.id));
+    const idx = visible.indexOf(p);
+    if (idx >= 0) openViewer(idx);
   });
 
   function render() {
@@ -383,6 +464,8 @@
       items.push({
         id: nextId++,
         key: 'file:' + f.name + ':' + f.size + ':' + f.lastModified,
+        mid: null,
+        bucket: '',
         name: f.name,
         url: URL.createObjectURL(f),
         type: f.type.startsWith('video') ? 'video' : 'image'
