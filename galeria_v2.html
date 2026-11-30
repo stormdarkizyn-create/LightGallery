@@ -6,7 +6,6 @@
 <meta name="theme-color" content="#000000">
 <title>Galeria</title>
 <style>
-  /* ---------- Temas ---------- */
   html[data-theme="preto"] {
     --bg: #000000; --surface: #161616; --header: rgba(0,0,0,.94);
     --text: #f2f2f5; --muted: #8a8a96; --border: #2a2a2a; --thumbbg: #141414;
@@ -65,6 +64,10 @@
     overflow-y: auto;
   }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+  .month {
+    grid-column: 1 / -1; padding: 16px 10px 8px; font-size: 15px; font-weight: 700; color: var(--text);
+  }
+  .month span { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 4px; }
   .thumb { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--thumbbg); cursor: pointer; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
   .thumb .play {
@@ -97,7 +100,7 @@
     padding: 14px; font-size: 16px; font-weight: 700; background: var(--accent); color: #fff; cursor: pointer;
   }
 
-  /* Visualizador: sempre preto, independente do tema */
+  /* Visualizador: sempre preto */
   .viewer {
     position: fixed; inset: 0; z-index: 50; background: #000;
     display: none; flex-direction: column;
@@ -108,7 +111,7 @@
     padding: 10px 14px; background: rgba(0,0,0,.6); color: #f2f2f5;
   }
   .viewer-top { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
-  .viewer-bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); flex-wrap: wrap; }
+  .viewer-bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
   .viewer-stage {
     flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none;
   }
@@ -116,13 +119,11 @@
     max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none;
   }
   .viewer-stage img { transform-origin: center center; }
-  .counter { font-size: 14px; color: #8a8a96; }
   .btn {
     border: none; border-radius: 10px; padding: 8px 12px; font-size: 13px;
     background: #1f1f24; color: #f2f2f5; cursor: pointer; font-weight: 600;
   }
-  .btn:disabled { opacity: .35; }
-  .btn.danger { color: var(--danger); }
+  .btn.more { font-size: 20px; padding: 4px 16px; line-height: 1.2; }
 
   .modal-bg {
     position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.6);
@@ -134,15 +135,21 @@
     padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 18px); color: var(--text);
   }
   .modal h2 { font-size: 17px; margin-bottom: 12px; }
+  .sheet { padding: 8px 0 calc(env(safe-area-inset-bottom, 0px) + 8px); }
+  .sheet-btn {
+    width: 100%; background: none; border: none; border-bottom: 1px solid var(--border);
+    color: var(--text); padding: 16px 20px; font-size: 16px; text-align: left; cursor: pointer;
+  }
+  .sheet-btn.danger { color: var(--danger); }
+  .sheet-btn.cancel { text-align: center; border-bottom: none; color: var(--muted); }
   .album-item {
     display: flex; align-items: center; justify-content: space-between;
     padding: 12px 6px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 15px;
   }
   .album-item .check { color: var(--accent); font-weight: 700; }
   .row { display: flex; gap: 8px; margin-top: 12px; }
-  .row .btn { padding: 11px 14px; font-size: 14px; }
+  .row .btn { padding: 11px 14px; font-size: 14px; background: var(--bg); color: var(--text); }
   .row .btn.primary { background: var(--accent); color: #fff; }
-  .modal .btn { background: var(--bg); color: var(--text); }
   input[type=text] {
     flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text);
     border-radius: 10px; padding: 10px 12px; font-size: 15px; outline: none;
@@ -191,7 +198,6 @@
 <div class="viewer" id="viewer">
   <div class="viewer-top">
     <button class="btn" id="btnClose">✕</button>
-    <span class="counter" id="counter"></span>
     <button class="btn" id="btnViewFav">♡ Favoritar</button>
   </div>
   <div class="viewer-stage" id="stage">
@@ -199,10 +205,16 @@
     <video id="viewVideo" controls playsinline></video>
   </div>
   <div class="viewer-bottom">
-    <button class="btn" id="btnPrev">‹ Anterior</button>
-    <button class="btn" id="btnAlbum">Álbuns</button>
-    <button class="btn danger" id="btnRemove">Remover</button>
-    <button class="btn" id="btnNext">Próxima ›</button>
+    <span></span>
+    <button class="btn more" id="btnMore" aria-label="Mais opções">⋮</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="moreMenu">
+  <div class="modal sheet">
+    <button class="sheet-btn" id="btnMenuAlbum">Adicionar a álbum</button>
+    <button class="sheet-btn danger" id="btnMenuDelete">Apagar</button>
+    <button class="sheet-btn cancel" id="btnMenuCancel">Cancelar</button>
   </div>
 </div>
 
@@ -224,14 +236,14 @@
 
 <script>
   // ============================================================
-  // Categorias automáticas, pelo nome da pasta de origem no celular
+  // Constantes
   // ============================================================
   const CATS = [
     { id: 'screenshots', label: 'Capturas de tela', test: p => /captur|screenshot/i.test(p.bucket) },
     { id: 'downloads',   label: 'Downloads',        test: p => /^downloads?$/i.test((p.bucket || '').trim()) },
     { id: 'whatsapp',    label: 'WhatsApp',         test: p => /whatsapp/i.test(p.bucket) }
   ];
-
+  const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
   const ALLOWED_MIME = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'video/mp4'];
   const STORE_KEY = 'galeria_estado_v1';
 
@@ -332,14 +344,15 @@
   }
 
   async function nativeLoad() {
-    const res = await getPlugin().getMedias({ quantity: 1000 });
+    const res = await getPlugin().getMedias({ quantity: 2000 });
     const list = (res && res.medias) || [];
     items = list.map(m => {
       const path = m.path;
       const url = window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(path) : path;
       return {
         id: nextId++, key: path, mid: m.id, bucket: m.bucket || '',
-        name: m.fileName || '', url, type: m.mediaType === 'video' ? 'video' : 'image'
+        name: m.fileName || '', url, date: Number(m.date) || 0,
+        type: m.mediaType === 'video' ? 'video' : 'image'
       };
     });
   }
@@ -445,7 +458,7 @@
   });
 
   // ============================================================
-  // Filtros, cabeçalho e grade
+  // Filtros, cabeçalho e grade agrupada por mês
   // ============================================================
   function computeVisible() {
     if (filter.type === 'fav') visible = items.filter(isFav);
@@ -455,6 +468,7 @@
       visible = c ? items.filter(c.test) : [];
     }
     else visible = items.slice();
+    visible.sort((a, b) => (b.date || 0) - (a.date || 0));
   }
 
   function renderChips() {
@@ -488,6 +502,25 @@
     render();
   });
 
+  function monthKey(p) {
+    const d = new Date(p.date);
+    return d.getFullYear() * 100 + d.getMonth();
+  }
+
+  function monthLabel(p) {
+    const d = new Date(p.date);
+    return `${MESES[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function thumbHtml(p) {
+    return `
+      <div class="thumb" data-id="${p.id}">
+        <img alt="" decoding="async">
+        ${p.type === 'video' ? '<span class="play"><span>▶</span></span>' : ''}
+        ${isFav(p) ? '<span class="badge fav">♥</span>' : ''}
+      </div>`;
+  }
+
   function renderGrid() {
     computeVisible();
     itemMap = new Map(visible.map(p => [p.id, p]));
@@ -503,12 +536,20 @@
       return;
     }
 
-    grid.innerHTML = visible.map(p => `
-      <div class="thumb" data-id="${p.id}">
-        <img alt="" decoding="async">
-        ${p.type === 'video' ? '<span class="play"><span>▶</span></span>' : ''}
-        ${isFav(p) ? '<span class="badge fav">♥</span>' : ''}
-      </div>`).join('');
+    const groups = [];
+    for (const p of visible) {
+      const k = monthKey(p);
+      if (!groups.length || groups[groups.length - 1].key !== k) {
+        groups.push({ key: k, label: monthLabel(p), list: [] });
+      }
+      groups[groups.length - 1].list.push(p);
+    }
+
+    grid.innerHTML = groups.map(g => {
+      const n = g.list.length;
+      return `<div class="month">${g.label}<span>· ${n} ${n === 1 ? 'foto' : 'fotos'}</span></div>` +
+        g.list.map(thumbHtml).join('');
+    }).join('');
 
     grid.querySelectorAll('.thumb').forEach(el => {
       const p = itemMap.get(Number(el.dataset.id));
@@ -544,6 +585,7 @@
         key: 'file:' + f.name + ':' + f.size + ':' + f.lastModified,
         mid: null, bucket: '', name: f.name,
         url: URL.createObjectURL(f),
+        date: f.lastModified,
         type: f.type.startsWith('video') ? 'video' : 'image'
       });
     }
@@ -555,8 +597,10 @@
   });
 
   // ============================================================
-  // Visualizador
+  // Overlays: visualizador e álbuns entram no histórico, para o voltar funcionar
   // ============================================================
+  function isOpen(id) { return $(id).classList.contains('open'); }
+
   function currentItem() { return visible[currentIndex]; }
 
   const zoom = { scale: 1, x: 0, y: 0 };
@@ -586,7 +630,7 @@
   }
 
   function closeViewer(fromBack) {
-    if (!$('viewer').classList.contains('open')) return;
+    if (!isOpen('viewer')) return;
     const v = $('viewVideo');
     v.pause();
     v.removeAttribute('src');
@@ -614,12 +658,8 @@
       img.src = p.url;
       img.alt = p.name;
     }
-    const fav = isFav(p);
-    $('counter').textContent = `${currentIndex + 1} / ${visible.length}`;
-    $('btnViewFav').textContent = fav ? '♥ Favoritada' : '♡ Favoritar';
-    $('btnViewFav').style.color = fav ? 'var(--danger)' : '';
-    $('btnPrev').disabled = currentIndex <= 0;
-    $('btnNext').disabled = currentIndex >= visible.length - 1;
+    $('btnViewFav').textContent = isFav(p) ? '♥ Favoritada' : '♡ Favoritar';
+    $('btnViewFav').style.color = isFav(p) ? 'var(--danger)' : '';
   }
 
   function go(delta) {
@@ -629,14 +669,39 @@
     showCurrent();
   }
 
-  // Botão voltar do celular: fecha primeiro o que estiver aberto, sem sair do app
+  function openAlbumModal() {
+    renderAlbumList();
+    $('albumModal').classList.add('open');
+    history.pushState({ overlay: 'album' }, '');
+  }
+
+  function closeAlbumModal(fromBack) {
+    if (!isOpen('albumModal')) return;
+    $('albumModal').classList.remove('open');
+    if (!fromBack && history.state && history.state.overlay === 'album') history.back();
+  }
+
+  function closeMenu() {
+    $('moreMenu').classList.remove('open');
+  }
+
+  // Botão voltar do navegador e do celular
   window.addEventListener('popstate', () => {
-    if ($('albumModal').classList.contains('open')) { closeAlbumModal(true); return; }
-    if ($('viewer').classList.contains('open')) { closeViewer(true); }
+    if (isOpen('albumModal')) { closeAlbumModal(true); return; }
+    if (isOpen('viewer')) closeViewer(true);
   });
 
-  $('btnPrev').addEventListener('click', () => go(-1));
-  $('btnNext').addEventListener('click', () => go(1));
+  // Chamado pelo Android (MainActivity) quando o botão voltar é pressionado.
+  // Devolve true se fechou algo; false faz o app sair.
+  window.galeriaBack = function () {
+    if (isOpen('moreMenu')) { closeMenu(); return true; }
+    if (isOpen('albumModal') || isOpen('viewer')) { history.back(); return true; }
+    return false;
+  };
+
+  // ============================================================
+  // Ações do visualizador
+  // ============================================================
   $('btnClose').addEventListener('click', () => closeViewer(false));
 
   $('btnViewFav').addEventListener('click', () => {
@@ -648,10 +713,20 @@
     toast(isFav(p) ? 'Adicionada aos favoritos' : 'Removida dos favoritos');
   });
 
-  $('btnRemove').addEventListener('click', () => {
+  $('btnMore').addEventListener('click', () => $('moreMenu').classList.add('open'));
+  $('btnMenuCancel').addEventListener('click', closeMenu);
+  $('moreMenu').addEventListener('click', e => { if (e.target.id === 'moreMenu') closeMenu(); });
+
+  $('btnMenuAlbum').addEventListener('click', () => {
+    closeMenu();
+    openAlbumModal();
+  });
+
+  $('btnMenuDelete').addEventListener('click', () => {
+    closeMenu();
     const p = currentItem();
     if (!p) return;
-    if (!confirm('Remover este item da Galeria? O arquivo original não será apagado do celular.')) return;
+    if (!confirm('Apagar este item da Galeria? O arquivo original não será apagado do celular.')) return;
     if (p.url.startsWith('blob:')) URL.revokeObjectURL(p.url);
     items = items.filter(x => x.id !== p.id);
     render();
@@ -660,10 +735,10 @@
       currentIndex = Math.min(currentIndex, visible.length - 1);
       showCurrent();
     }
-    toast('Item removido da Galeria');
+    toast('Item apagado da Galeria');
   });
 
-  // Gestos: pinça para zoom, arrastar com zoom para mover, deslizar para trocar, toque duplo para zoom rápido
+  // Gestos: pinça para zoom, arrastar com zoom, deslizar para trocar, toque duplo para zoom rápido
   const stage = $('stage');
 
   stage.addEventListener('touchstart', e => {
@@ -719,19 +794,6 @@
   // ============================================================
   // Álbuns
   // ============================================================
-  function openAlbumModal() {
-    renderAlbumList();
-    $('albumModal').classList.add('open');
-    history.pushState({ overlay: 'album' }, '');
-  }
-
-  function closeAlbumModal(fromBack) {
-    if (!$('albumModal').classList.contains('open')) return;
-    $('albumModal').classList.remove('open');
-    if (!fromBack && history.state && history.state.overlay === 'album') history.back();
-  }
-
-  $('btnAlbum').addEventListener('click', openAlbumModal);
   $('btnCloseAlbum').addEventListener('click', () => closeAlbumModal(false));
 
   function renderAlbumList() {
@@ -774,7 +836,7 @@
   });
 
   document.addEventListener('keydown', e => {
-    if (!$('viewer').classList.contains('open')) return;
+    if (!isOpen('viewer')) return;
     if (e.key === 'ArrowLeft') go(-1);
     if (e.key === 'ArrowRight') go(1);
     if (e.key === 'Escape') closeViewer(false);
