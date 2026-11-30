@@ -50,6 +50,7 @@ jobs:
           import android.Manifest;
           import android.content.ContentResolver;
           import android.content.ContentUris;
+          import android.content.pm.ActivityInfo;
           import android.database.Cursor;
           import android.graphics.Bitmap;
           import android.net.Uri;
@@ -201,6 +202,21 @@ jobs:
                       call.reject("Falha na miniatura: " + e.getMessage());
                   }
               }
+
+              @PluginMethod
+              public void setOrientation(PluginCall call) {
+                  String mode = call.getData().optString("mode", "auto");
+                  final int orientation;
+                  if ("landscape".equals(mode)) {
+                      orientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+                  } else if ("portrait".equals(mode)) {
+                      orientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+                  } else {
+                      orientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
+                  }
+                  getActivity().runOnUiThread(() -> getActivity().setRequestedOrientation(orientation));
+                  call.resolve();
+              }
           }
           JAVA
 
@@ -209,6 +225,8 @@ jobs:
 
           import android.os.Bundle;
 
+          import androidx.activity.OnBackPressedCallback;
+
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
@@ -216,17 +234,21 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(GalleryMediaPlugin.class);
                   super.onCreate(savedInstanceState);
-              }
 
-              @Override
-              public void onBackPressed() {
-                  getBridge().getWebView().evaluateJavascript(
-                      "(function(){ return (typeof window.galeriaBack === 'function') ? window.galeriaBack() : false; })()",
-                      value -> {
-                          if (!"true".equals(value)) {
-                              finish();
-                          }
-                      });
+                  getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                      @Override
+                      public void handleOnBackPressed() {
+                          final OnBackPressedCallback self = this;
+                          getBridge().getWebView().evaluateJavascript(
+                              "(function(){ return (typeof window.galeriaBack === 'function') ? window.galeriaBack() : false; })()",
+                              value -> {
+                                  if ("true".equals(value)) return;
+                                  self.setEnabled(false);
+                                  getOnBackPressedDispatcher().onBackPressed();
+                                  self.setEnabled(true);
+                              });
+                      }
+                  });
               }
           }
           JAVA
