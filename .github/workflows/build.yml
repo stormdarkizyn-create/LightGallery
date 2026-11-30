@@ -48,11 +48,15 @@ jobs:
           package com.galeria.app;
 
           import android.Manifest;
+          import android.content.ContentResolver;
           import android.content.ContentUris;
           import android.database.Cursor;
+          import android.graphics.Bitmap;
           import android.net.Uri;
           import android.os.Build;
           import android.provider.MediaStore;
+          import android.util.Base64;
+          import android.util.Size;
 
           import com.getcapacitor.JSArray;
           import com.getcapacitor.JSObject;
@@ -63,6 +67,8 @@ jobs:
           import com.getcapacitor.annotation.CapacitorPlugin;
           import com.getcapacitor.annotation.Permission;
           import com.getcapacitor.annotation.PermissionCallback;
+
+          import java.io.ByteArrayOutputStream;
 
           @CapacitorPlugin(
               name = "Media",
@@ -114,13 +120,14 @@ jobs:
                       call.reject("Permissão não concedida");
                       return;
                   }
-                  int limit = call.getInt("quantity", 1000);
+                  int limit = call.getData().optInt("quantity", 1000);
                   JSArray medias = new JSArray();
                   Uri collection = MediaStore.Files.getContentUri("external");
                   String[] projection = {
                       MediaStore.Files.FileColumns._ID,
                       MediaStore.Files.FileColumns.DISPLAY_NAME,
-                      MediaStore.Files.FileColumns.MEDIA_TYPE
+                      MediaStore.Files.FileColumns.MEDIA_TYPE,
+                      MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME
                   };
                   String selection = MediaStore.Files.FileColumns.MEDIA_TYPE + "=? OR " + MediaStore.Files.FileColumns.MEDIA_TYPE + "=?";
                   String[] args = {
@@ -133,14 +140,17 @@ jobs:
                           int idCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID);
                           int nameCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME);
                           int typeCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE);
+                          int bucketCol = c.getColumnIndex(MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME);
                           while (c.moveToNext() && medias.length() < limit) {
                               long id = c.getLong(idCol);
                               int type = c.getInt(typeCol);
                               Uri uri = ContentUris.withAppendedId(collection, id);
                               JSObject item = new JSObject();
+                              item.put("id", id);
                               item.put("path", uri.toString());
                               item.put("fileName", c.getString(nameCol));
                               item.put("mediaType", type == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO ? "video" : "image");
+                              item.put("bucket", (bucketCol >= 0 && !c.isNull(bucketCol)) ? c.getString(bucketCol) : "");
                               medias.put(item);
                           }
                       }
@@ -149,6 +159,41 @@ jobs:
                       call.resolve(ret);
                   } catch (Exception e) {
                       call.reject("Falha ao listar mídias: " + e.getMessage());
+                  }
+              }
+
+              @PluginMethod
+              public void getThumbnail(PluginCall call) {
+                  if (!hasAccess()) {
+                      call.reject("Permissão não concedida");
+                      return;
+                  }
+                  long id = call.getData().optLong("id", 0L);
+                  boolean isVideo = "video".equals(call.getData().optString("type", "image"));
+                  ContentResolver cr = getContext().getContentResolver();
+                  try {
+                      Bitmap bmp;
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                          Uri base = isVideo ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                          Uri uri = ContentUris.withAppendedId(base, id);
+                          bmp = cr.loadThumbnail(uri, new Size(320, 320), null);
+                      } else if (isVideo) {
+                          bmp = MediaStore.Video.Thumbnails.getThumbnail(cr, id, MediaStore.Video.Thumbnails.MINI_KIND, null);
+                      } else {
+                          bmp = MediaStore.Images.Thumbnails.getThumbnail(cr, id, MediaStore.Images.Thumbnails.MINI_KIND, null);
+                      }
+                      if (bmp == null) {
+                          call.reject("Sem miniatura");
+                          return;
+                      }
+                      ByteArrayOutputStream out = new ByteArrayOutputStream();
+                      bmp.compress(Bitmap.CompressFormat.JPEG, 80, out);
+                      String b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                      JSObject ret = new JSObject();
+                      ret.put("data", "data:image/jpeg;base64," + b64);
+                      call.resolve(ret);
+                  } catch (Exception e) {
+                      call.reject("Falha na miniatura: " + e.getMessage());
                   }
               }
           }
