@@ -28,7 +28,6 @@
   html, body { height: 100%; background: var(--bg); color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
 
-  /* Troca de tema: transição suave em todas as cores, por um instante */
   html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after {
     transition: background-color .4s ease, color .4s ease, border-color .4s ease, fill .4s ease !important;
   }
@@ -120,7 +119,6 @@
   }
   .empty .big { font-size: 48px; margin-bottom: 12px; }
 
-  /* Tela de permissão: aparece e some com fade */
   .gate {
     position: fixed; inset: 0; z-index: 40; background: var(--bg);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -140,7 +138,7 @@
   }
   .gate .btn-main:active { transform: scale(.97); }
 
-  /* Visualizador: sempre preto, abre e fecha com zoom suave */
+  /* Visualizador: sempre preto */
   .viewer {
     position: fixed; inset: 0; z-index: 50; background: #000;
     display: flex; flex-direction: column;
@@ -168,6 +166,70 @@
     max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none;
   }
   .slide img { transform-origin: center center; will-change: transform; }
+  #viewVideo { background: #000; }
+
+  /* ---------- Player de vídeo próprio ---------- */
+  .vcontrols {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none; display: none;
+  }
+  .vcontrols.active { display: block; }
+  .vc-bar {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 36px 14px 14px;
+    background: linear-gradient(to top, rgba(0,0,0,.8), rgba(0,0,0,0));
+    pointer-events: none; opacity: 0; transform: translateY(8px);
+    transition: opacity .25s ease, transform .25s var(--ease-out);
+  }
+  .vcontrols.show .vc-bar { opacity: 1; transform: none; pointer-events: auto; }
+  .vcontrols.paused .vc-bar { pointer-events: auto; }
+
+  .seek {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 26px; background: transparent;
+    display: block; margin: 0; accent-color: var(--accent);
+  }
+  .seek::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(255,255,255,.35); }
+  .seek::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; margin-top: -5px;
+  }
+  .seek::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255,255,255,.35); }
+  .seek::-moz-range-thumb { width: 14px; height: 14px; border: none; border-radius: 50%; background: #fff; }
+
+  .vc-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+  .vc-left, .vc-right { display: flex; align-items: center; gap: 4px; }
+  .vc-time { color: #e6e6ea; font-size: 13px; font-variant-numeric: tabular-nums; margin-left: 6px; }
+  .vc-btn {
+    background: none; border: none; color: #fff; font-size: 18px; padding: 6px 9px; cursor: pointer;
+    min-width: 40px; text-align: center; transition: transform .12s ease, opacity .2s;
+  }
+  .vc-btn:active { transform: scale(.88); }
+  .vc-speed {
+    font-size: 13px; font-weight: 700; border: 1px solid rgba(255,255,255,.55); border-radius: 8px;
+    padding: 3px 8px; min-width: 0;
+  }
+
+  .center-play {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.9);
+    width: 70px; height: 70px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(0,0,0,.55); color: #fff; font-size: 26px; padding-left: 5px;
+    opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s var(--ease-out);
+  }
+  .vcontrols.paused .center-play { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+
+  .buffer-spin {
+    position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px;
+    border-radius: 50%; border: 3px solid rgba(255,255,255,.25); border-top-color: #fff;
+    opacity: 0; transition: opacity .2s ease; pointer-events: none;
+    animation: spin .8s linear infinite;
+  }
+  .vcontrols.buffering .buffer-spin { opacity: 1; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .seek-flash {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    background: rgba(0,0,0,.6); color: #fff; font-size: 15px; font-weight: 700;
+    padding: 8px 14px; border-radius: 999px; opacity: 0; pointer-events: none;
+    transition: opacity .25s ease;
+  }
+  .seek-flash.show { opacity: 1; }
 
   .btn {
     border: none; border-radius: 10px; padding: 8px 12px; font-size: 13px;
@@ -178,7 +240,6 @@
   .btn.more { font-size: 20px; padding: 4px 16px; line-height: 1.2; }
   .btn.danger { color: var(--danger); }
 
-  /* Modais e menus: sobem da parte de baixo com fade */
   .modal-bg {
     position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.6);
     display: flex; align-items: flex-end; justify-content: center;
@@ -270,7 +331,26 @@
   <div class="viewer-stage" id="stage">
     <div class="slide" id="slide">
       <img id="viewImg" alt="">
-      <video id="viewVideo" controls playsinline></video>
+      <video id="viewVideo" playsinline preload="metadata"></video>
+    </div>
+
+    <div class="vcontrols" id="vcontrols">
+      <div class="buffer-spin"></div>
+      <button class="center-play" id="vcCenter" aria-label="Reproduzir">▶</button>
+      <div class="seek-flash" id="seekFlash"></div>
+      <div class="vc-bar">
+        <input type="range" class="seek" id="vcSeek" min="0" max="1000" value="0" aria-label="Progresso">
+        <div class="vc-row">
+          <div class="vc-left">
+            <button class="vc-btn" id="vcPlay" aria-label="Reproduzir ou pausar">▶</button>
+            <span class="vc-time" id="vcTime">0:00 / 0:00</span>
+          </div>
+          <div class="vc-right">
+            <button class="vc-btn" id="vcMute" aria-label="Som">🔊</button>
+            <button class="vc-btn vc-speed" id="vcSpeed" aria-label="Velocidade">1x</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
   <div class="viewer-bottom">
@@ -315,6 +395,7 @@
   const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
   const ALLOWED_MIME = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'video/mp4'];
   const STORE_KEY = 'galeria_estado_v1';
+  const SPEEDS = [1, 1.5, 2, 0.5];
 
   // ============================================================
   // Estado
@@ -379,14 +460,12 @@
     return (e && e.message) ? e.message : String(e);
   }
 
-  // Reinicia uma animação CSS
   function replayClass(el, cls) {
     el.classList.remove(cls);
     void el.offsetWidth;
     el.classList.add(cls);
   }
 
-  // Mostra a miniatura com fade assim que ela carrega
   function setImg(img, src) {
     img.onload = () => img.classList.add('ready');
     img.src = src;
@@ -567,7 +646,6 @@
     ];
   }
 
-  // Só reconstrói os chips quando a lista muda; senão apenas troca o destaque com transição
   function renderChips() {
     const chips = chipList();
     const key = JSON.stringify(chips.map(c => [c.type, c.value ?? null, c.label]));
@@ -683,7 +761,6 @@
     renderDots();
   }
 
-  // Navegador: escolha de arquivos, só formatos permitidos
   $('fileInput').addEventListener('change', e => {
     const files = Array.from(e.target.files || []);
     const ok = files.filter(f => ALLOWED_MIME.includes(f.type));
@@ -706,20 +783,21 @@
   });
 
   // ============================================================
-  // Overlays e histórico (botão voltar)
+  // Visualizador: zoom de imagem, deslizar e player de vídeo
   // ============================================================
   function isOpen(id) { return $(id).classList.contains('open'); }
-
   function currentItem() { return visible[currentIndex]; }
 
   const zoom = { scale: 1, x: 0, y: 0 };
   let gesture = null;
   let lastTap = 0;
+  let tapTimer = null;
   let navBusy = false;
 
   const slideEl = $('slide');
+  const stage = $('stage');
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-  // Move o slide horizontalmente; dur em ms (0 = sem animação)
   function setSlide(x, opacity, dur) {
     const s = slideEl.style;
     s.transition = dur ? `transform ${dur}ms var(--ease-out), opacity ${dur}ms ease` : 'none';
@@ -742,8 +820,146 @@
     return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   }
 
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  // ----- Player de vídeo -----
+  const vid = $('viewVideo');
+  const vc = $('vcontrols');
+  const seekBar = $('vcSeek');
+  const timeLbl = $('vcTime');
+  const playBtn = $('vcPlay');
+  const muteBtn = $('vcMute');
+  const speedBtn = $('vcSpeed');
+  let speedIdx = 0;
+  let seekDragging = false;
+  let hideTimer = null;
 
+  function fmt(t) {
+    if (!isFinite(t) || t < 0) t = 0;
+    const s = Math.floor(t);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+  }
+
+  function videoDuration() {
+    return isFinite(vid.duration) ? vid.duration : 0;
+  }
+
+  function showControls() {
+    vc.classList.add('show');
+    clearTimeout(hideTimer);
+    if (!vid.paused && !seekDragging) {
+      hideTimer = setTimeout(hideControls, 2800);
+    }
+  }
+
+  function hideControls() {
+    if (vid.paused || seekDragging) return;
+    vc.classList.remove('show');
+  }
+
+  function toggleControls() {
+    if (vc.classList.contains('show')) {
+      clearTimeout(hideTimer);
+      vc.classList.remove('show');
+    } else {
+      showControls();
+    }
+  }
+
+  function togglePlay() {
+    if (vid.paused) {
+      const p = vid.play();
+      if (p && p.catch) p.catch(() => {});
+    } else {
+      vid.pause();
+    }
+  }
+
+  function flashSeek(text) {
+    const f = $('seekFlash');
+    f.textContent = text;
+    replayClass(f, 'show');
+    clearTimeout(flashSeek._t);
+    flashSeek._t = setTimeout(() => f.classList.remove('show'), 600);
+  }
+
+  function seekBy(sec) {
+    const dur = videoDuration();
+    vid.currentTime = clamp(vid.currentTime + sec, 0, dur);
+    flashSeek((sec > 0 ? '+' : '−') + Math.abs(sec) + ' s');
+    showControls();
+  }
+
+  function syncTime() {
+    const dur = videoDuration();
+    if (!seekDragging) seekBar.value = dur ? Math.round(vid.currentTime / dur * 1000) : 0;
+    timeLbl.textContent = `${fmt(vid.currentTime)} / ${fmt(dur)}`;
+  }
+
+  function setPausedUI() {
+    vc.classList.add('paused', 'show');
+    playBtn.textContent = '▶';
+    clearTimeout(hideTimer);
+  }
+
+  vid.addEventListener('play', () => {
+    vc.classList.remove('paused');
+    playBtn.textContent = '❚❚';
+    showControls();
+  });
+  vid.addEventListener('pause', setPausedUI);
+  vid.addEventListener('ended', setPausedUI);
+  vid.addEventListener('waiting', () => vc.classList.add('buffering'));
+  vid.addEventListener('playing', () => vc.classList.remove('buffering'));
+  vid.addEventListener('canplay', () => vc.classList.remove('buffering'));
+  ['timeupdate', 'loadedmetadata', 'durationchange', 'seeked'].forEach(ev => vid.addEventListener(ev, syncTime));
+
+  seekBar.addEventListener('input', () => {
+    seekDragging = true;
+    clearTimeout(hideTimer);
+    const dur = videoDuration();
+    timeLbl.textContent = `${fmt(seekBar.value / 1000 * dur)} / ${fmt(dur)}`;
+  });
+  seekBar.addEventListener('change', () => {
+    vid.currentTime = seekBar.value / 1000 * videoDuration();
+    seekDragging = false;
+    showControls();
+  });
+
+  playBtn.addEventListener('click', togglePlay);
+  $('vcCenter').addEventListener('click', togglePlay);
+
+  muteBtn.addEventListener('click', () => {
+    vid.muted = !vid.muted;
+    muteBtn.textContent = vid.muted ? '🔇' : '🔊';
+  });
+
+  speedBtn.addEventListener('click', () => {
+    speedIdx = (speedIdx + 1) % SPEEDS.length;
+    vid.playbackRate = SPEEDS[speedIdx];
+    speedBtn.textContent = SPEEDS[speedIdx] + 'x';
+  });
+
+  // Toque em vídeo: um toque mostra ou esconde os controles; toque duplo nas laterais avança ou volta 10 s
+  function handleVideoTap(clientX) {
+    const now = Date.now();
+    const rect = stage.getBoundingClientRect();
+    const rel = (clientX - rect.left) / rect.width;
+    if (now - lastTap < 300) {
+      clearTimeout(tapTimer);
+      lastTap = 0;
+      if (rel < 0.35) seekBy(-10);
+      else if (rel > 0.65) seekBy(10);
+      else togglePlay();
+    } else {
+      lastTap = now;
+      tapTimer = setTimeout(toggleControls, 300);
+    }
+  }
+
+  // ----- Abrir, fechar e trocar mídia -----
   function openViewer(i) {
     currentIndex = i;
     showCurrent();
@@ -754,30 +970,40 @@
 
   function closeViewer(fromBack) {
     if (!isOpen('viewer')) return;
-    const v = $('viewVideo');
-    v.pause();
-    v.removeAttribute('src');
+    vid.pause();
+    vid.removeAttribute('src');
+    vid.load();
+    vc.classList.remove('active', 'show', 'paused', 'buffering');
+    clearTimeout(hideTimer);
+    clearTimeout(tapTimer);
     $('viewer').classList.remove('open');
     currentIndex = -1;
     resetZoom(false);
     if (!fromBack && history.state && history.state.overlay === 'viewer') history.back();
   }
 
-  // Atualiza a mídia atual (sem animação; a animação fica por conta do go)
   function showCurrent() {
     const p = currentItem();
     if (!p) { closeViewer(false); return; }
     const img = $('viewImg');
-    const vid = $('viewVideo');
     resetZoom(false);
     if (p.type === 'video') {
       img.style.display = 'none';
       vid.style.display = 'block';
       vid.src = p.url;
+      vc.classList.add('active');
+      setPausedUI();
+      seekBar.value = 0;
+      vid.playbackRate = SPEEDS[speedIdx];
+      speedBtn.textContent = SPEEDS[speedIdx] + 'x';
+      muteBtn.textContent = vid.muted ? '🔇' : '🔊';
+      timeLbl.textContent = '0:00 / 0:00';
     } else {
       vid.pause();
       vid.removeAttribute('src');
+      vid.load();
       vid.style.display = 'none';
+      vc.classList.remove('active', 'show', 'paused', 'buffering');
       img.style.display = 'block';
       img.src = p.url;
       img.alt = p.name;
@@ -786,12 +1012,12 @@
     $('btnViewFav').style.color = isFav(p) ? 'var(--danger)' : '';
   }
 
-  // Passa para a mídia seguinte/anterior com deslize
   function go(delta) {
     if (navBusy) return;
     const n = currentIndex + delta;
     if (n < 0 || n >= visible.length) return;
     navBusy = true;
+    vid.pause();
     setSlide(delta > 0 ? '-100%' : '100%', 1, 200);
     setTimeout(() => {
       currentIndex = n;
@@ -803,6 +1029,7 @@
     }, 200);
   }
 
+  // ----- Álbuns, menu e histórico -----
   function openAlbumModal() {
     renderAlbumList();
     $('albumModal').classList.add('open');
@@ -824,16 +1051,13 @@
     if (isOpen('viewer')) closeViewer(true);
   });
 
-  // Chamado pelo Android quando o botão voltar é pressionado
   window.galeriaBack = function () {
     if (isOpen('moreMenu')) { closeMenu(); return true; }
     if (isOpen('albumModal') || isOpen('viewer')) { history.back(); return true; }
     return false;
   };
 
-  // ============================================================
-  // Ações do visualizador
-  // ============================================================
+  // ----- Ações do visualizador -----
   $('btnClose').addEventListener('click', () => closeViewer(false));
 
   $('btnViewFav').addEventListener('click', () => {
@@ -871,11 +1095,11 @@
     toast('Item apagado da Galeria');
   });
 
-  // Gestos: pinça para zoom, arrastar com zoom, deslizar acompanhando o dedo, toque duplo para zoom rápido
-  const stage = $('stage');
-
+  // ----- Gestos sobre a área da mídia -----
+  // Toques nos controles do player não viram gesto da área de mídia
   stage.addEventListener('touchstart', e => {
     if (navBusy) return;
+    if (e.target.closest('.vc-bar, .center-play')) { gesture = null; return; }
     const p = currentItem();
     const isImg = p && p.type === 'image';
     if (e.touches.length === 2 && isImg) {
@@ -918,16 +1142,22 @@
   stage.addEventListener('touchend', e => {
     if (!gesture || e.touches.length > 0) return;
     if (gesture.mode === 'swipe' && e.changedTouches.length) {
-      const dx = e.changedTouches[0].clientX - gesture.x;
+      const x = e.changedTouches[0].clientX;
+      const dx = x - gesture.x;
       if (!gesture.moved) {
-        const now = Date.now();
-        if (now - lastTap < 300) {
-          if (zoom.scale > 1) resetZoom(true);
-          else { zoom.scale = 2.5; zoom.x = 0; zoom.y = 0; applyZoom(true); }
-          lastTap = 0;
+        const p = currentItem();
+        if (p && p.type === 'video') {
+          handleVideoTap(x);
         } else {
-          lastTap = now;
-          setSlide('0px', 1, 200);
+          const now = Date.now();
+          if (now - lastTap < 300) {
+            if (zoom.scale > 1) resetZoom(true);
+            else { zoom.scale = 2.5; zoom.x = 0; zoom.y = 0; applyZoom(true); }
+            lastTap = 0;
+          } else {
+            lastTap = now;
+            setSlide('0px', 1, 200);
+          }
         }
       } else {
         const dir = dx < 0 ? 1 : -1;
@@ -941,9 +1171,7 @@
     gesture = null;
   }, { passive: true });
 
-  // ============================================================
-  // Álbuns
-  // ============================================================
+  // ----- Álbuns -----
   $('btnCloseAlbum').addEventListener('click', () => closeAlbumModal(false));
 
   function renderAlbumList() {
@@ -985,11 +1213,16 @@
     toast(`Álbum “${name}” criado`);
   });
 
+  // ----- Teclado -----
   document.addEventListener('keydown', e => {
     if (!isOpen('viewer')) return;
     if (e.key === 'ArrowLeft') go(-1);
     if (e.key === 'ArrowRight') go(1);
     if (e.key === 'Escape') closeViewer(false);
+    if (e.key === ' ' && currentItem() && currentItem().type === 'video') {
+      e.preventDefault();
+      togglePlay();
+    }
   });
 
   // ============================================================
