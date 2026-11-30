@@ -1,52 +1,82 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="preto">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f0f12">
+<meta name="theme-color" content="#000000">
 <title>Galeria</title>
 <style>
-  :root {
-    --bg: #0f0f12;
-    --surface: #1a1a20;
-    --text: #f2f2f5;
-    --muted: #8a8a96;
-    --accent: #7c5cff;
-    --danger: #ff5c7a;
+  /* ---------- Temas ---------- */
+  html[data-theme="preto"] {
+    --bg: #000000; --surface: #161616; --header: rgba(0,0,0,.94);
+    --text: #f2f2f5; --muted: #8a8a96; --border: #2a2a2a; --thumbbg: #141414;
     color-scheme: dark;
   }
+  html[data-theme="cinza"] {
+    --bg: #2b2b30; --surface: #3a3a41; --header: rgba(43,43,48,.95);
+    --text: #f2f2f5; --muted: #b4b4bc; --border: #4a4a52; --thumbbg: #34343a;
+    color-scheme: dark;
+  }
+  html[data-theme="branco"] {
+    --bg: #f4f4f6; --surface: #ffffff; --header: rgba(244,244,246,.95);
+    --text: #14141a; --muted: #6a6a75; --border: #dcdce2; --thumbbg: #e6e6ea;
+    color-scheme: light;
+  }
+
+  :root { --accent: #7c5cff; --danger: #ff5c7a; }
+
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; background: var(--bg); color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
 
   header {
     position: fixed; top: 0; left: 0; right: 0; z-index: 10;
-    padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 10px;
-    background: rgba(15,15,18,.92); backdrop-filter: blur(10px);
-    border-bottom: 1px solid #22222a;
+    padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
+    background: var(--header); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
   }
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .title-wrap { display: flex; align-items: center; gap: 8px; }
   h1 { font-size: 20px; font-weight: 700; }
+  .heart {
+    background: none; border: none; font-size: 22px; color: var(--muted); cursor: pointer; line-height: 1; padding: 2px;
+  }
+  .heart.active { color: var(--danger); }
+  .themes { display: flex; gap: 10px; }
+  .dot {
+    width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; padding: 0;
+  }
+  .dot.active { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .dot[data-theme="preto"] { background: #000; }
+  .dot[data-theme="cinza"] { background: #6b6b73; }
+  .dot[data-theme="branco"] { background: #ffffff; }
+
   .chips { display: flex; gap: 8px; overflow-x: auto; margin-top: 10px; padding-bottom: 2px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chip {
-    flex: 0 0 auto; border: 1px solid #2a2a33; background: var(--surface); color: var(--muted);
+    flex: 0 0 auto; border: 1px solid var(--border); background: var(--surface); color: var(--muted);
     border-radius: 999px; padding: 6px 13px; font-size: 13px; cursor: pointer;
   }
   .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
   main {
     height: 100%;
-    padding: calc(env(safe-area-inset-top, 0px) + 100px) 2px calc(env(safe-area-inset-bottom, 0px) + 20px);
+    padding: calc(env(safe-area-inset-top, 0px) + 128px) 2px calc(env(safe-area-inset-bottom, 0px) + 20px);
     overflow-y: auto;
   }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-  .thumb { position: relative; aspect-ratio: 1; overflow: hidden; background: #1c1c24; cursor: pointer; }
+  .thumb { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--thumbbg); cursor: pointer; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-  .thumb .badge {
-    position: absolute; bottom: 4px; left: 5px; font-size: 11px; color: #fff;
-    text-shadow: 0 1px 3px #000; font-weight: 600;
+  .thumb .play {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
   }
-  .thumb .badge.fav { left: auto; right: 5px; font-size: 14px; }
+  .thumb .play span {
+    width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 13px; padding-left: 3px;
+  }
+  .thumb .badge.fav {
+    position: absolute; top: 4px; right: 5px; font-size: 14px; color: #fff; text-shadow: 0 1px 3px #000;
+  }
   .empty {
     grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 80px 20px; line-height: 1.5;
   }
@@ -67,6 +97,7 @@
     padding: 14px; font-size: 16px; font-weight: 700; background: var(--accent); color: #fff; cursor: pointer;
   }
 
+  /* Visualizador: sempre preto, independente do tema */
   .viewer {
     position: fixed; inset: 0; z-index: 50; background: #000;
     display: none; flex-direction: column;
@@ -74,20 +105,21 @@
   .viewer.open { display: flex; }
   .viewer-top, .viewer-bottom {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 10px 14px; background: rgba(0,0,0,.6);
+    padding: 10px 14px; background: rgba(0,0,0,.6); color: #f2f2f5;
   }
   .viewer-top { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
   .viewer-bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); flex-wrap: wrap; }
   .viewer-stage {
-    flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: pan-y;
+    flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none;
   }
   .viewer-stage img, .viewer-stage video {
     max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none;
   }
-  .counter { font-size: 14px; color: var(--muted); }
+  .viewer-stage img { transform-origin: center center; }
+  .counter { font-size: 14px; color: #8a8a96; }
   .btn {
     border: none; border-radius: 10px; padding: 8px 12px; font-size: 13px;
-    background: var(--surface); color: var(--text); cursor: pointer; font-weight: 600;
+    background: #1f1f24; color: #f2f2f5; cursor: pointer; font-weight: 600;
   }
   .btn:disabled { opacity: .35; }
   .btn.danger { color: var(--danger); }
@@ -99,27 +131,28 @@
   .modal-bg.open { display: flex; }
   .modal {
     width: 100%; max-width: 480px; background: var(--surface); border-radius: 18px 18px 0 0;
-    padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 18px);
+    padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 18px); color: var(--text);
   }
   .modal h2 { font-size: 17px; margin-bottom: 12px; }
   .album-item {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 6px; border-bottom: 1px solid #2a2a33; cursor: pointer; font-size: 15px;
+    padding: 12px 6px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 15px;
   }
   .album-item .check { color: var(--accent); font-weight: 700; }
   .row { display: flex; gap: 8px; margin-top: 12px; }
   .row .btn { padding: 11px 14px; font-size: 14px; }
   .row .btn.primary { background: var(--accent); color: #fff; }
+  .modal .btn { background: var(--bg); color: var(--text); }
   input[type=text] {
-    flex: 1; background: var(--bg); border: 1px solid #2a2a33; color: var(--text);
+    flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text);
     border-radius: 10px; padding: 10px 12px; font-size: 15px; outline: none;
   }
   input[type=file] { display: none; }
   .toast {
     position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
-    transform: translateX(-50%); background: #2a2a33; color: var(--text);
+    transform: translateX(-50%); background: var(--surface); color: var(--text);
     padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 80;
-    opacity: 0; transition: opacity .2s; pointer-events: none;
+    opacity: 0; transition: opacity .2s; pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,.3);
   }
   .toast.show { opacity: 1; }
 </style>
@@ -135,7 +168,17 @@
 </div>
 
 <header>
-  <h1>Galeria</h1>
+  <div class="top-row">
+    <div class="title-wrap">
+      <h1>Galeria</h1>
+      <button class="heart" id="btnFavHeader" aria-label="Favoritas">♡</button>
+    </div>
+    <div class="themes" id="themes">
+      <button class="dot" data-theme="preto" aria-label="Tema preto"></button>
+      <button class="dot" data-theme="cinza" aria-label="Tema cinza"></button>
+      <button class="dot" data-theme="branco" aria-label="Tema branco"></button>
+    </div>
+  </div>
   <div class="chips" id="chips"></div>
 </header>
 
@@ -143,7 +186,7 @@
   <div class="grid" id="grid"></div>
 </main>
 
-<input type="file" id="fileInput" accept="image/*,video/*" multiple>
+<input type="file" id="fileInput" accept="image/jpeg,image/png,image/gif,video/mp4" multiple>
 
 <div class="viewer" id="viewer">
   <div class="viewer-top">
@@ -189,10 +232,12 @@
     { id: 'whatsapp',    label: 'WhatsApp',         test: p => /whatsapp/i.test(p.bucket) }
   ];
 
+  const ALLOWED_MIME = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'video/mp4'];
+  const STORE_KEY = 'galeria_estado_v1';
+
   // ============================================================
   // Estado
   // ============================================================
-  const STORE_KEY = 'galeria_estado_v1';
   let items = [];
   let itemMap = new Map();
   let state = loadState();
@@ -204,11 +249,13 @@
   const $ = (id) => document.getElementById(id);
 
   function loadState() {
-    try {
-      const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-      if (s && Array.isArray(s.favs) && s.albums && typeof s.albums === 'object') return s;
-    } catch (e) {}
-    return { favs: [], albums: {} };
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) {}
+    if (!s || !Array.isArray(s.favs) || !s.albums || typeof s.albums !== 'object') {
+      s = { favs: [], albums: {}, theme: 'preto' };
+    }
+    if (!s.theme) s.theme = 'preto';
+    return s;
   }
 
   function saveState() {
@@ -251,6 +298,27 @@
   }
 
   // ============================================================
+  // Temas
+  // ============================================================
+  function applyTheme(name) {
+    document.documentElement.setAttribute('data-theme', name);
+    state.theme = name;
+    saveState();
+    renderDots();
+  }
+
+  function renderDots() {
+    document.querySelectorAll('.dot').forEach(d => {
+      d.classList.toggle('active', d.dataset.theme === state.theme);
+    });
+  }
+
+  $('themes').addEventListener('click', e => {
+    const d = e.target.closest('.dot');
+    if (d) applyTheme(d.dataset.theme);
+  });
+
+  // ============================================================
   // Camada nativa (Capacitor + plugin Media)
   // ============================================================
   function isNative() {
@@ -269,17 +337,15 @@
     items = list.map(m => {
       const path = m.path;
       const url = window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(path) : path;
-      const name = m.fileName || '';
-      const isVideo = m.mediaType === 'video' || /\.(mp4|mov|webm|3gp|mkv)$/i.test(name);
       return {
         id: nextId++, key: path, mid: m.id, bucket: m.bucket || '',
-        name, url, type: isVideo ? 'video' : 'image'
+        name: m.fileName || '', url, type: m.mediaType === 'video' ? 'video' : 'image'
       };
     });
   }
 
   // ============================================================
-  // Miniaturas: carregadas sob demanda, com fila limitada
+  // Miniaturas sob demanda, com fila limitada
   // ============================================================
   const MAX_THUMB = 4;
   let thumbActive = 0;
@@ -379,7 +445,7 @@
   });
 
   // ============================================================
-  // Filtros e grade
+  // Filtros, cabeçalho e grade
   // ============================================================
   function computeVisible() {
     if (filter.type === 'fav') visible = items.filter(isFav);
@@ -394,7 +460,6 @@
   function renderChips() {
     const chips = [
       { label: 'Todas', type: 'all' },
-      { label: '♥ Favoritas', type: 'fav' },
       ...CATS.map(c => ({ label: c.label, type: 'cat', value: c.id })),
       ...albumNames().map(a => ({ label: a, type: 'album', value: a }))
     ];
@@ -403,6 +468,17 @@
       return `<button class="chip ${active ? 'active' : ''}" data-type="${c.type}" data-value="${escapeHtml(c.value ?? '')}">${escapeHtml(c.label)}</button>`;
     }).join('');
   }
+
+  function renderHeart() {
+    const on = filter.type === 'fav';
+    $('btnFavHeader').textContent = on ? '♥' : '♡';
+    $('btnFavHeader').classList.toggle('active', on);
+  }
+
+  $('btnFavHeader').addEventListener('click', () => {
+    filter = filter.type === 'fav' ? { type: 'all', value: null } : { type: 'fav', value: null };
+    render();
+  });
 
   $('chips').addEventListener('click', e => {
     const btn = e.target.closest('.chip');
@@ -430,7 +506,7 @@
     grid.innerHTML = visible.map(p => `
       <div class="thumb" data-id="${p.id}">
         <img alt="" decoding="async">
-        ${p.type === 'video' ? '<span class="badge">▶</span>' : ''}
+        ${p.type === 'video' ? '<span class="play"><span>▶</span></span>' : ''}
         ${isFav(p) ? '<span class="badge fav">♥</span>' : ''}
       </div>`).join('');
 
@@ -452,29 +528,30 @@
   });
 
   function render() {
+    renderHeart();
     renderChips();
     renderGrid();
+    renderDots();
   }
 
-  // Navegador: escolha de arquivos
+  // Navegador: escolha de arquivos, só formatos permitidos
   $('fileInput').addEventListener('change', e => {
     const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    for (const f of files) {
+    const ok = files.filter(f => ALLOWED_MIME.includes(f.type));
+    for (const f of ok) {
       items.push({
         id: nextId++,
         key: 'file:' + f.name + ':' + f.size + ':' + f.lastModified,
-        mid: null,
-        bucket: '',
-        name: f.name,
+        mid: null, bucket: '', name: f.name,
         url: URL.createObjectURL(f),
         type: f.type.startsWith('video') ? 'video' : 'image'
       });
     }
     e.target.value = '';
+    if (!ok.length) return;
     hideGate();
     render();
-    toast(`${files.length} arquivo(s) carregado(s)`);
+    toast(`${ok.length} arquivo(s) carregado(s)`);
   });
 
   // ============================================================
@@ -482,25 +559,49 @@
   // ============================================================
   function currentItem() { return visible[currentIndex]; }
 
+  const zoom = { scale: 1, x: 0, y: 0 };
+  let gesture = null;
+  let lastTap = 0;
+
+  function applyZoom() {
+    $('viewImg').style.transform = `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`;
+  }
+
+  function resetZoom() {
+    zoom.scale = 1; zoom.x = 0; zoom.y = 0;
+    applyZoom();
+  }
+
+  function touchDist(t) {
+    return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  }
+
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
   function openViewer(i) {
     currentIndex = i;
     $('viewer').classList.add('open');
+    history.pushState({ overlay: 'viewer' }, '');
     showCurrent();
   }
 
-  function closeViewer() {
+  function closeViewer(fromBack) {
+    if (!$('viewer').classList.contains('open')) return;
     const v = $('viewVideo');
     v.pause();
     v.removeAttribute('src');
     $('viewer').classList.remove('open');
     currentIndex = -1;
+    resetZoom();
+    if (!fromBack && history.state && history.state.overlay === 'viewer') history.back();
   }
 
   function showCurrent() {
     const p = currentItem();
-    if (!p) { closeViewer(); return; }
+    if (!p) { closeViewer(false); return; }
     const img = $('viewImg');
     const vid = $('viewVideo');
+    resetZoom();
     if (p.type === 'video') {
       img.style.display = 'none';
       vid.style.display = 'block';
@@ -528,9 +629,15 @@
     showCurrent();
   }
 
+  // Botão voltar do celular: fecha primeiro o que estiver aberto, sem sair do app
+  window.addEventListener('popstate', () => {
+    if ($('albumModal').classList.contains('open')) { closeAlbumModal(true); return; }
+    if ($('viewer').classList.contains('open')) { closeViewer(true); }
+  });
+
   $('btnPrev').addEventListener('click', () => go(-1));
   $('btnNext').addEventListener('click', () => go(1));
-  $('btnClose').addEventListener('click', closeViewer);
+  $('btnClose').addEventListener('click', () => closeViewer(false));
 
   $('btnViewFav').addEventListener('click', () => {
     const p = currentItem();
@@ -548,7 +655,7 @@
     if (p.url.startsWith('blob:')) URL.revokeObjectURL(p.url);
     items = items.filter(x => x.id !== p.id);
     render();
-    if (visible.length === 0) { closeViewer(); }
+    if (visible.length === 0) closeViewer(false);
     else {
       currentIndex = Math.min(currentIndex, visible.length - 1);
       showCurrent();
@@ -556,23 +663,76 @@
     toast('Item removido da Galeria');
   });
 
-  let touchStartX = null;
-  $('stage').addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
-  $('stage').addEventListener('touchend', e => {
-    if (touchStartX === null) return;
-    const dx = e.changedTouches[0].clientX - touchStartX;
-    touchStartX = null;
-    if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
-  });
+  // Gestos: pinça para zoom, arrastar com zoom para mover, deslizar para trocar, toque duplo para zoom rápido
+  const stage = $('stage');
+
+  stage.addEventListener('touchstart', e => {
+    const p = currentItem();
+    const isImg = p && p.type === 'image';
+    if (e.touches.length === 2 && isImg) {
+      gesture = { mode: 'pinch', d: touchDist(e.touches), s: zoom.scale };
+    } else if (e.touches.length === 1) {
+      const t = e.touches[0];
+      if (isImg && zoom.scale > 1) gesture = { mode: 'pan', x: t.clientX - zoom.x, y: t.clientY - zoom.y };
+      else gesture = { mode: 'swipe', x: t.clientX, moved: false };
+    }
+  }, { passive: true });
+
+  stage.addEventListener('touchmove', e => {
+    if (!gesture) return;
+    if (gesture.mode === 'pinch' && e.touches.length === 2) {
+      e.preventDefault();
+      zoom.scale = clamp(gesture.s * touchDist(e.touches) / gesture.d, 1, 5);
+      if (zoom.scale === 1) { zoom.x = 0; zoom.y = 0; }
+      applyZoom();
+    } else if (gesture.mode === 'pan' && e.touches.length === 1) {
+      e.preventDefault();
+      zoom.x = e.touches[0].clientX - gesture.x;
+      zoom.y = e.touches[0].clientY - gesture.y;
+      applyZoom();
+    } else if (gesture.mode === 'swipe' && e.touches.length === 1) {
+      if (Math.abs(e.touches[0].clientX - gesture.x) > 10) gesture.moved = true;
+    }
+  }, { passive: false });
+
+  stage.addEventListener('touchend', e => {
+    if (!gesture || e.touches.length > 0) return;
+    if (gesture.mode === 'swipe' && e.changedTouches.length) {
+      const dx = e.changedTouches[0].clientX - gesture.x;
+      if (!gesture.moved) {
+        const now = Date.now();
+        if (now - lastTap < 300) {
+          if (zoom.scale > 1) resetZoom();
+          else { zoom.scale = 2.5; zoom.x = 0; zoom.y = 0; applyZoom(); }
+          lastTap = 0;
+        } else {
+          lastTap = now;
+        }
+      } else if (Math.abs(dx) > 60 && zoom.scale === 1) {
+        go(dx < 0 ? 1 : -1);
+      }
+    }
+    if (zoom.scale < 1.05) resetZoom();
+    gesture = null;
+  }, { passive: true });
 
   // ============================================================
   // Álbuns
   // ============================================================
-  $('btnAlbum').addEventListener('click', () => {
+  function openAlbumModal() {
     renderAlbumList();
     $('albumModal').classList.add('open');
-  });
-  $('btnCloseAlbum').addEventListener('click', () => $('albumModal').classList.remove('open'));
+    history.pushState({ overlay: 'album' }, '');
+  }
+
+  function closeAlbumModal(fromBack) {
+    if (!$('albumModal').classList.contains('open')) return;
+    $('albumModal').classList.remove('open');
+    if (!fromBack && history.state && history.state.overlay === 'album') history.back();
+  }
+
+  $('btnAlbum').addEventListener('click', openAlbumModal);
+  $('btnCloseAlbum').addEventListener('click', () => closeAlbumModal(false));
 
   function renderAlbumList() {
     const p = currentItem();
@@ -617,10 +777,11 @@
     if (!$('viewer').classList.contains('open')) return;
     if (e.key === 'ArrowLeft') go(-1);
     if (e.key === 'ArrowRight') go(1);
-    if (e.key === 'Escape') closeViewer();
+    if (e.key === 'Escape') closeViewer(false);
   });
 
   // ============================================================
+  applyTheme(state.theme);
   render();
   ensureAccess();
 </script>
