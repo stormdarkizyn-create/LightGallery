@@ -205,24 +205,40 @@
     return (e && e.message) ? e.message : String(e);
   }
 
-  // ============================================================
-  // Camada nativa (Capacitor + plugin de mídia)
-  // ============================================================
   function isNative() {
     return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   }
 
-  function mediaPlugin() {
-    const p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Media;
-    if (!p) throw new Error('Plugin de mídia não encontrado no app.');
+  // Lista todas as funções que o objeto do plugin expõe (para diagnóstico)
+  function listMethods(obj) {
+    const names = new Set();
+    try { for (const k in obj) names.add(k); } catch (e) {}
+    try { Object.getOwnPropertyNames(obj).forEach(k => names.add(k)); } catch (e) {}
+    const fns = [...names].filter(k => {
+      try { return typeof obj[k] === 'function'; } catch (e) { return false; }
+    });
+    return fns.length ? fns.join(', ') : '(nenhuma função encontrada)';
+  }
+
+  function getPlugin() {
+    const plugins = window.Capacitor && window.Capacitor.Plugins;
+    if (!plugins) throw new Error('Capacitor não encontrado.');
+    const p = plugins.Media;
+    if (!p) {
+      const names = Object.keys(plugins).join(', ') || '(nenhum)';
+      throw new Error('Plugin Media não existe. Plugins disponíveis: ' + names);
+    }
     return p;
   }
 
-  // Carrega as mídias do celular. Se a permissão não estiver liberada,
-  // o plugin dá erro aqui, e isso serve de verificação.
   async function nativeLoad() {
-    const plugin = mediaPlugin();
-    const res = await plugin.getMedias({ quantity: 1000, types: 'all', sort: 'creationDate' });
+    const plugin = getPlugin();
+    let res;
+    try {
+      res = await plugin.getMedias({ quantity: 1000, types: 'all', sort: 'creationDate' });
+    } catch (e) {
+      throw new Error(errText(e) + ' | Métodos do plugin: ' + listMethods(plugin));
+    }
     const list = (res && res.medias) || [];
     items = list.map(m => {
       const path = m.path || m.webPath || m.identifier;
@@ -233,9 +249,6 @@
     });
   }
 
-  // ============================================================
-  // Entrada
-  // ============================================================
   function showGate(msg) {
     $('gate').classList.add('open');
     $('gateMsg').textContent = msg || '';
@@ -256,10 +269,9 @@
       hideGate();
       render();
     } catch (e) {
-      // Sem permissão ainda: mostra a tela sem mensagem de erro
       items = [];
       render();
-      showGate();
+      showGate('Detalhe: ' + errText(e));
     }
   }
 
@@ -268,11 +280,13 @@
       $('fileInput').click();
       return;
     }
+    let permMsg = '';
     try {
-      const plugin = mediaPlugin();
-      await plugin.requestPermissions();
+      const plugin = getPlugin();
+      const r = await plugin.requestPermissions();
+      permMsg = 'Pedido de permissão retornou: ' + JSON.stringify(r) + ' | ';
     } catch (e) {
-      // Ignora: o carregamento abaixo confirma se deu certo
+      permMsg = 'Pedido de permissão falhou: ' + errText(e) + ' | ';
     }
     try {
       await nativeLoad();
@@ -280,7 +294,7 @@
       render();
       toast('Acesso liberado');
     } catch (e) {
-      showGate('Não consegui acessar as mídias. Detalhe: ' + errText(e));
+      showGate(permMsg + 'Carregamento falhou: ' + errText(e));
     }
   });
 
@@ -288,9 +302,6 @@
     if (document.visibilityState === 'visible' && isNative()) ensureAccess();
   });
 
-  // ============================================================
-  // Filtros e grade
-  // ============================================================
   function computeVisible() {
     if (filter.type === 'fav') visible = items.filter(p => p.fav);
     else if (filter.type === 'album') visible = items.filter(p => p.albums.has(filter.value));
@@ -345,7 +356,6 @@
     renderGrid();
   }
 
-  // Navegador: escolha de arquivos
   $('fileInput').addEventListener('change', e => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
@@ -365,9 +375,6 @@
     toast(`${files.length} arquivo(s) carregado(s)`);
   });
 
-  // ============================================================
-  // Visualizador
-  // ============================================================
   function currentItem() { return visible[currentIndex]; }
 
   function openViewer(i) {
@@ -452,9 +459,6 @@
     if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
   });
 
-  // ============================================================
-  // Álbuns
-  // ============================================================
   $('btnAlbum').addEventListener('click', () => {
     renderAlbumList();
     $('albumModal').classList.add('open');
@@ -507,7 +511,6 @@
     if (e.key === 'Escape') closeViewer();
   });
 
-  // ============================================================
   render();
   ensureAccess();
 </script>
