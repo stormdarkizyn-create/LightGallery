@@ -22,7 +22,7 @@ jobs:
         run: |
           mkdir -p www
           cp galeria_v2.html www/index.html
-          echo '{"name":"galeria-app","version":"1.0.0","private":true,"dependencies":{"@capacitor/core":"^6.0.0","@capacitor/android":"^6.0.0","@capacitor/cli":"^6.0.0","@capacitor-community/media":"^6.0.0"}}' > package.json
+          echo '{"name":"galeria-app","version":"1.0.0","private":true,"dependencies":{"@capacitor/core":"6.0.0","@capacitor/android":"6.0.0","@capacitor/cli":"6.0.0","@capacitor-community/media":"6.0.0"}}' > package.json
           echo '{"appId":"com.galeria.app","appName":"Galeria","webDir":"www"}' > capacitor.config.json
           npm install
           npx cap add android
@@ -39,11 +39,17 @@ jobs:
           '''
           s = s.replace('<application', perms + '    <application', 1)
           open(p, 'w').write(s)
-          print(s)
           PY
 
       - name: Sincronizar Capacitor
         run: npx cap sync android
+
+      - name: Verificar registro do plugin
+        run: |
+          echo "--- plugins registrados ---"
+          cat android/app/src/main/assets/capacitor.plugins.json || true
+          echo "--- procurando Media no projeto Android ---"
+          grep -ril "media" android/app/src/main/java || echo "nenhum arquivo Java com 'media'"
 
       - name: Gerar APK
         working-directory: android
