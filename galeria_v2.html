@@ -1730,17 +1730,29 @@
       }
     }
     if (sharp) {
-      const src = new Uint8ClampedArray(d);
+      const srcD = new Uint8ClampedArray(d);
       const amt = sharp * 1.2;
-      for (let y = 1; y < h - 1; y++) {
-        for (let x = 1; x < w - 1; x++) {
-          const idx = (y * w + x) * 4;
+      const n = w * h;
+      const hb = new Float32Array(n * 3);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const xl = x > 0 ? x - 1 : x, xr = x < w - 1 ? x + 1 : x;
+          const o = (y * w + x) * 4;
+          const ol = (y * w + xl) * 4, orr = (y * w + xr) * 4;
+          const q = (y * w + x) * 3;
+          hb[q] = (srcD[ol] + srcD[o] + srcD[orr]) / 3;
+          hb[q + 1] = (srcD[ol + 1] + srcD[o + 1] + srcD[orr + 1]) / 3;
+          hb[q + 2] = (srcD[ol + 2] + srcD[o + 2] + srcD[orr + 2]) / 3;
+        }
+      }
+      for (let y = 0; y < h; y++) {
+        const yu = y > 0 ? y - 1 : y, yd = y < h - 1 ? y + 1 : y;
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x, o = i * 4, q = i * 3;
+          const qu = (yu * w + x) * 3, qd = (yd * w + x) * 3;
           for (let c = 0; c < 3; c++) {
-            let sum = 0;
-            for (let oy = -1; oy <= 1; oy++) {
-              for (let ox = -1; ox <= 1; ox++) sum += src[((y + oy) * w + (x + ox)) * 4 + c];
-            }
-            d[idx + c] = clamp(src[idx + c] + amt * (src[idx + c] - sum / 9), 0, 255);
+            const blur = (hb[qu + c] + hb[q + c] + hb[qd + c]) / 3;
+            d[o + c] = clamp(srcD[o + c] + amt * (srcD[o + c] - blur), 0, 255);
           }
         }
       }
@@ -1784,7 +1796,7 @@
     const s = cropTab ? { ...edCur, crop: { x: 0, y: 0, w: 1, h: 1 } } : edCur;
     const { rw, rh } = dims(s);
     const effW = rw * s.crop.w, effH = rh * s.crop.h;
-    const maxSide = fast ? 640 : 1400;
+    const maxSide = fast ? 480 : 900;
     const sc = Math.min(1, maxSide / Math.max(effW, effH));
     drawEdit($('edCanvas'), sc, s, true, !!fast);
     if (cropTab) positionCropOverlay();
