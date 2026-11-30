@@ -1714,8 +1714,8 @@
   }
 
   // Sombras, realces e nitidez agem pixel a pixel
-  function pixelPass(cv, s) {
-    const sh = (s.sh || 0) / 100, hi = (s.hi || 0) / 100, sharp = (s.sharp || 0) / 100;
+  function pixelPass(cv, s, fast) {
+    const sh = (s.sh || 0) / 100, hi = (s.hi || 0) / 100, sharp = fast ? 0 : (s.sharp || 0) / 100;
     if (!sh && !hi && !sharp) return;
     const ctx = cv.getContext('2d');
     const w = cv.width, h = cv.height;
@@ -1750,7 +1750,7 @@
   }
 
   // Desenha a foto editada num canvas. sc = escala (1 = resolução original do recorte)
-  function drawEdit(cv, sc, s, useCrop) {
+  function drawEdit(cv, sc, s, useCrop, fast) {
     const { rw, rh } = dims(s);
     const cr = useCrop ? s.crop : { x: 0, y: 0, w: 1, h: 1 };
     const cx = cr.x * rw, cy = cr.y * rh, cw = cr.w * rw, ch = cr.h * rh;
@@ -1768,7 +1768,7 @@
     ctx.filter = filterStr(s);
     ctx.drawImage(edImg, -edImg.naturalWidth / 2, -edImg.naturalHeight / 2);
     ctx.restore();
-    pixelPass(cv, s);
+    pixelPass(cv, s, fast);
     if (s.warm) {
       ctx.save();
       ctx.globalCompositeOperation = 'multiply';
@@ -1779,14 +1779,15 @@
     }
   }
 
-  function drawEd() {
+  function drawEd(fast) {
     if (!edImg || !edCur) return;
     const cropTab = edTab === 'crop';
     const s = cropTab ? { ...edCur, crop: { x: 0, y: 0, w: 1, h: 1 } } : edCur;
     const { rw, rh } = dims(s);
     const effW = rw * s.crop.w, effH = rh * s.crop.h;
-    const sc = Math.min(1, 1400 / Math.max(effW, effH));
-    drawEdit($('edCanvas'), sc, s, true);
+    const maxSide = fast ? 640 : 1400;
+    const sc = Math.min(1, maxSide / Math.max(effW, effH));
+    drawEdit($('edCanvas'), sc, s, true, !!fast);
     if (cropTab) positionCropOverlay();
   }
 
@@ -1860,9 +1861,15 @@
     $('edRedo').disabled = edIdx >= edHist.length - 1;
   }
 
+  let edFrameQueued = false;
   function preview(next) {
     edCur = next;
-    drawEd();
+    if (edFrameQueued) return;
+    edFrameQueued = true;
+    requestAnimationFrame(() => {
+      edFrameQueued = false;
+      drawEd(true);
+    });
   }
 
   function commit(next) {
