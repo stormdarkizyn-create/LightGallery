@@ -129,11 +129,8 @@ jobs:
                       MediaStore.Files.FileColumns.MEDIA_TYPE,
                       MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME
                   };
-                  String selection = MediaStore.Files.FileColumns.MEDIA_TYPE + "=? OR " + MediaStore.Files.FileColumns.MEDIA_TYPE + "=?";
-                  String[] args = {
-                      String.valueOf(MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE),
-                      String.valueOf(MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO)
-                  };
+                  String selection = MediaStore.Files.FileColumns.MIME_TYPE + " IN (?,?,?,?,?)";
+                  String[] args = {"image/jpeg", "image/jpg", "image/png", "image/gif", "video/mp4"};
                   String order = MediaStore.Files.FileColumns.DATE_ADDED + " DESC";
                   try (Cursor c = getContext().getContentResolver().query(collection, projection, selection, args, order)) {
                       if (c != null) {
