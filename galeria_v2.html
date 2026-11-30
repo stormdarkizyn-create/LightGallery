@@ -180,14 +180,51 @@
 <div class="toast" id="toast"></div>
 
 <script>
+  // ============================================================
+  // Estado
+  // items: mídias carregadas nesta sessão (key = caminho estável do arquivo)
+  // state: favoritos e álbuns, salvos no aparelho (localStorage)
+  // ============================================================
+  const STORE_KEY = 'galeria_estado_v1';
   let items = [];
-  let albums = [];
+  let state = loadState();
   let filter = { type: 'all', value: null };
   let visible = [];
   let currentIndex = -1;
   let nextId = 1;
 
   const $ = (id) => document.getElementById(id);
+
+  function loadState() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      if (s && Array.isArray(s.favs) && s.albums && typeof s.albums === 'object') return s;
+    } catch (e) {}
+    return { favs: [], albums: {} };
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  const isFav = p => state.favs.includes(p.key);
+  const inAlbum = (p, name) => (state.albums[name] || []).includes(p.key);
+  const albumNames = () => Object.keys(state.albums);
+
+  function toggleFav(p) {
+    const i = state.favs.indexOf(p.key);
+    if (i >= 0) state.favs.splice(i, 1);
+    else state.favs.push(p.key);
+    saveState();
+  }
+
+  function toggleAlbum(p, name) {
+    const list = state.albums[name] || (state.albums[name] = []);
+    const i = list.indexOf(p.key);
+    if (i >= 0) list.splice(i, 1);
+    else list.push(p.key);
+    saveState();
+  }
 
   function toast(msg) {
     const t = $('toast');
@@ -205,50 +242,34 @@
     return (e && e.message) ? e.message : String(e);
   }
 
+  // ============================================================
+  // Camada nativa (Capacitor + plugin Media)
+  // ============================================================
   function isNative() {
     return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   }
 
-  // Lista todas as funções que o objeto do plugin expõe (para diagnóstico)
-  function listMethods(obj) {
-    const names = new Set();
-    try { for (const k in obj) names.add(k); } catch (e) {}
-    try { Object.getOwnPropertyNames(obj).forEach(k => names.add(k)); } catch (e) {}
-    const fns = [...names].filter(k => {
-      try { return typeof obj[k] === 'function'; } catch (e) { return false; }
-    });
-    return fns.length ? fns.join(', ') : '(nenhuma função encontrada)';
-  }
-
   function getPlugin() {
-    const plugins = window.Capacitor && window.Capacitor.Plugins;
-    if (!plugins) throw new Error('Capacitor não encontrado.');
-    const p = plugins.Media;
-    if (!p) {
-      const names = Object.keys(plugins).join(', ') || '(nenhum)';
-      throw new Error('Plugin Media não existe. Plugins disponíveis: ' + names);
-    }
+    const p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Media;
+    if (!p) throw new Error('Plugin de mídia não encontrado.');
     return p;
   }
 
   async function nativeLoad() {
-    const plugin = getPlugin();
-    let res;
-    try {
-      res = await plugin.getMedias({ quantity: 1000, types: 'all', sort: 'creationDate' });
-    } catch (e) {
-      throw new Error(errText(e) + ' | Métodos do plugin: ' + listMethods(plugin));
-    }
+    const res = await getPlugin().getMedias({ quantity: 1000 });
     const list = (res && res.medias) || [];
     items = list.map(m => {
       const path = m.path || m.webPath || m.identifier;
       const url = window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(path) : path;
       const name = m.fileName || m.name || '';
       const isVideo = m.mediaType === 'video' || /\.(mp4|mov|webm|3gp|mkv)$/i.test(name);
-      return { id: nextId++, name, url, type: isVideo ? 'video' : 'image', fav: false, albums: new Set() };
+      return { id: nextId++, key: path, name, url, type: isVideo ? 'video' : 'image' };
     });
   }
 
+  // ============================================================
+  // Entrada
+  // ============================================================
   function showGate(msg) {
     $('gate').classList.add('open');
     $('gateMsg').textContent = msg || '';
@@ -271,7 +292,7 @@
     } catch (e) {
       items = [];
       render();
-      showGate('Detalhe: ' + errText(e));
+      showGate();
     }
   }
 
@@ -280,21 +301,16 @@
       $('fileInput').click();
       return;
     }
-    let permMsg = '';
     try {
-      const plugin = getPlugin();
-      const r = await plugin.requestPermissions();
-      permMsg = 'Pedido de permissão retornou: ' + JSON.stringify(r) + ' | ';
-    } catch (e) {
-      permMsg = 'Pedido de permissão falhou: ' + errText(e) + ' | ';
-    }
+      await getPlugin().requestPermissions();
+    } catch (e) {}
     try {
       await nativeLoad();
       hideGate();
       render();
       toast('Acesso liberado');
     } catch (e) {
-      showGate(permMsg + 'Carregamento falhou: ' + errText(e));
+      showGate('Não consegui acessar as mídias. Detalhe: ' + errText(e));
     }
   });
 
@@ -302,9 +318,12 @@
     if (document.visibilityState === 'visible' && isNative()) ensureAccess();
   });
 
+  // ============================================================
+  // Filtros e grade
+  // ============================================================
   function computeVisible() {
-    if (filter.type === 'fav') visible = items.filter(p => p.fav);
-    else if (filter.type === 'album') visible = items.filter(p => p.albums.has(filter.value));
+    if (filter.type === 'fav') visible = items.filter(isFav);
+    else if (filter.type === 'album') visible = items.filter(p => inAlbum(p, filter.value));
     else visible = items.slice();
   }
 
@@ -312,7 +331,7 @@
     const chips = [
       { label: 'Todas', type: 'all' },
       { label: '♥ Favoritas', type: 'fav' },
-      ...albums.map(a => ({ label: a, type: 'album', value: a }))
+      ...albumNames().map(a => ({ label: a, type: 'album', value: a }))
     ];
     $('chips').innerHTML = chips.map(c => {
       const active = filter.type === c.type && filter.value === (c.value ?? null);
@@ -341,7 +360,7 @@
       const media = p.type === 'video'
         ? `<video src="${p.url}" muted preload="metadata"></video><span class="badge">▶</span>`
         : `<img src="${p.url}" loading="lazy" alt="${escapeHtml(p.name)}">`;
-      return `<div class="thumb" data-i="${i}">${media}${p.fav ? '<span class="badge fav">♥</span>' : ''}</div>`;
+      return `<div class="thumb" data-i="${i}">${media}${isFav(p) ? '<span class="badge fav">♥</span>' : ''}</div>`;
     }).join('');
   }
 
@@ -356,17 +375,17 @@
     renderGrid();
   }
 
+  // Navegador: escolha de arquivos
   $('fileInput').addEventListener('change', e => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
     for (const f of files) {
       items.push({
         id: nextId++,
+        key: 'file:' + f.name + ':' + f.size + ':' + f.lastModified,
         name: f.name,
         url: URL.createObjectURL(f),
-        type: f.type.startsWith('video') ? 'video' : 'image',
-        fav: false,
-        albums: new Set()
+        type: f.type.startsWith('video') ? 'video' : 'image'
       });
     }
     e.target.value = '';
@@ -375,6 +394,9 @@
     toast(`${files.length} arquivo(s) carregado(s)`);
   });
 
+  // ============================================================
+  // Visualizador
+  // ============================================================
   function currentItem() { return visible[currentIndex]; }
 
   function openViewer(i) {
@@ -408,9 +430,10 @@
       img.src = p.url;
       img.alt = p.name;
     }
+    const fav = isFav(p);
     $('counter').textContent = `${currentIndex + 1} / ${visible.length}`;
-    $('btnViewFav').textContent = p.fav ? '♥ Favoritada' : '♡ Favoritar';
-    $('btnViewFav').style.color = p.fav ? 'var(--danger)' : '';
+    $('btnViewFav').textContent = fav ? '♥ Favoritada' : '♡ Favoritar';
+    $('btnViewFav').style.color = fav ? 'var(--danger)' : '';
     $('btnPrev').disabled = currentIndex <= 0;
     $('btnNext').disabled = currentIndex >= visible.length - 1;
   }
@@ -429,10 +452,10 @@
   $('btnViewFav').addEventListener('click', () => {
     const p = currentItem();
     if (!p) return;
-    p.fav = !p.fav;
+    toggleFav(p);
     showCurrent();
     renderGrid();
-    toast(p.fav ? 'Adicionada aos favoritos' : 'Removida dos favoritos');
+    toast(isFav(p) ? 'Adicionada aos favoritos' : 'Removida dos favoritos');
   });
 
   $('btnRemove').addEventListener('click', () => {
@@ -459,6 +482,9 @@
     if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
   });
 
+  // ============================================================
+  // Álbuns
+  // ============================================================
   $('btnAlbum').addEventListener('click', () => {
     renderAlbumList();
     $('albumModal').classList.add('open');
@@ -467,12 +493,13 @@
 
   function renderAlbumList() {
     const p = currentItem();
-    if (albums.length === 0) {
+    const names = albumNames();
+    if (names.length === 0) {
       $('albumList').innerHTML = '<p style="color:var(--muted);font-size:14px;padding:6px 0;">Nenhum álbum ainda. Crie um abaixo.</p>';
       return;
     }
-    $('albumList').innerHTML = albums.map(a => {
-      const on = p && p.albums.has(a);
+    $('albumList').innerHTML = names.map(a => {
+      const on = p && inAlbum(p, a);
       return `<div class="album-item" data-album="${escapeHtml(a)}">
         <span>${escapeHtml(a)}</span>
         <span class="check">${on ? '✓' : ''}</span>
@@ -484,9 +511,7 @@
     const item = e.target.closest('.album-item');
     const p = currentItem();
     if (!item || !p) return;
-    const name = item.dataset.album;
-    if (p.albums.has(name)) p.albums.delete(name);
-    else p.albums.add(name);
+    toggleAlbum(p, item.dataset.album);
     renderAlbumList();
     renderGrid();
   });
@@ -494,11 +519,12 @@
   $('btnCreateAlbum').addEventListener('click', () => {
     const name = $('newAlbumName').value.trim();
     if (!name) return;
-    if (albums.includes(name)) { toast('Esse álbum já existe'); return; }
-    albums.push(name);
+    if (state.albums[name]) { toast('Esse álbum já existe'); return; }
+    state.albums[name] = [];
+    saveState();
     $('newAlbumName').value = '';
     const p = currentItem();
-    if (p) p.albums.add(name);
+    if (p) toggleAlbum(p, name);
     renderAlbumList();
     render();
     toast(`Álbum “${name}” criado`);
@@ -511,6 +537,7 @@
     if (e.key === 'Escape') closeViewer();
   });
 
+  // ============================================================
   render();
   ensureAccess();
 </script>
