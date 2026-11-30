@@ -317,6 +317,59 @@
   input[type=text]:focus { border-color: var(--accent); }
   input[type=file] { display: none; }
 
+  /* ---------- Editor de fotos ---------- */
+  .editor {
+    position: fixed; inset: 0; z-index: 70; background: #000;
+    display: flex; flex-direction: column;
+    opacity: 0; visibility: hidden;
+    transition: opacity .25s ease, visibility 0s linear .25s;
+  }
+  .editor.open { opacity: 1; visibility: visible; transition: opacity .25s ease, visibility 0s; }
+  .ed-top {
+    display: flex; align-items: center; gap: 8px; color: #f2f2f5;
+    padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 10px; background: rgba(0,0,0,.75);
+  }
+  .ed-top .spacer { flex: 1; }
+  .ed-top .btn:disabled { opacity: .3; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .ed-stage {
+    flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 12px;
+  }
+  #edCanvas { max-width: 100%; max-height: 100%; display: block; }
+  .ed-crop { position: absolute; overflow: hidden; pointer-events: none; }
+  .ed-crop[hidden] { display: none; }
+  .ed-box {
+    position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0,0,0,.55);
+    pointer-events: auto; touch-action: none;
+  }
+  .ed-h {
+    position: absolute; width: 28px; height: 28px; background: #fff; border-radius: 6px; touch-action: none;
+  }
+  .ed-h.tl { left: -14px; top: -14px; }
+  .ed-h.tr { right: -14px; top: -14px; }
+  .ed-h.bl { left: -14px; bottom: -14px; }
+  .ed-h.br { right: -14px; bottom: -14px; }
+  .ed-panel { padding: 12px 14px; min-height: 110px; color: #f2f2f5; }
+  .ed-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .ed-chip {
+    background: #1f1f24; color: #f2f2f5; border: 1px solid #333; border-radius: 999px;
+    padding: 8px 14px; font-size: 14px; cursor: pointer; transition: background-color .2s ease, transform .12s ease;
+  }
+  .ed-chip:active { transform: scale(.94); }
+  .ed-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ed-slider { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; }
+  .ed-slider label { width: 92px; }
+  .ed-slider input { flex: 1; accent-color: var(--accent); }
+  .ed-tabs {
+    display: flex; justify-content: space-around; background: rgba(0,0,0,.75); border-top: 1px solid #222;
+    padding: 6px 6px calc(env(safe-area-inset-bottom, 0px) + 6px);
+  }
+  .ed-tab {
+    background: none; border: none; color: #8a8a96; font-size: 14px; padding: 8px 10px; cursor: pointer;
+    transition: color .2s ease;
+  }
+  .ed-tab.active { color: #fff; font-weight: 700; }
+
   .toast {
     position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
     transform: translate(-50%, 12px); background: var(--surface); color: var(--text);
@@ -407,6 +460,7 @@
 <div class="modal-bg" id="moreMenu">
   <div class="modal sheet">
     <button class="sheet-btn" id="btnMenuAlbum">Adicionar a álbum</button>
+    <button class="sheet-btn" id="btnMenuEdit">Editar foto</button>
     <button class="sheet-btn danger" id="btnMenuDelete">Apagar do celular</button>
     <button class="sheet-btn cancel" id="btnMenuCancel">Cancelar</button>
   </div>
@@ -432,6 +486,32 @@
     <div class="row">
       <button class="btn" style="flex:1" id="btnCloseAlbum">Concluir</button>
     </div>
+  </div>
+</div>
+
+<div class="editor" id="editor">
+  <div class="ed-top">
+    <button class="btn" id="edCancel">✕</button>
+    <button class="btn" id="edUndo">↶</button>
+    <button class="btn" id="edRedo">↷</button>
+    <span class="spacer"></span>
+    <button class="btn primary" id="edSave">Salvar cópia</button>
+  </div>
+  <div class="ed-stage" id="edStage">
+    <canvas id="edCanvas"></canvas>
+    <div class="ed-crop" id="edCrop" hidden>
+      <div class="ed-box" id="edBox">
+        <span class="ed-h tl" data-h="tl"></span><span class="ed-h tr" data-h="tr"></span>
+        <span class="ed-h bl" data-h="bl"></span><span class="ed-h br" data-h="br"></span>
+      </div>
+    </div>
+  </div>
+  <div class="ed-panel" id="edPanel"></div>
+  <div class="ed-tabs">
+    <button class="ed-tab" data-tab="crop">Recortar</button>
+    <button class="ed-tab" data-tab="rotate">Girar</button>
+    <button class="ed-tab" data-tab="adjust">Ajustar</button>
+    <button class="ed-tab" data-tab="filter">Filtros</button>
   </div>
 </div>
 
@@ -1386,13 +1466,10 @@
     $('moreMenu').classList.remove('open');
   }
 
-  window.addEventListener('popstate', () => {
-    if (isOpen('albumModal')) { closeAlbumModal(true); return; }
-    if (isOpen('viewer')) closeViewer(true);
-  });
 
   window.galeriaBack = function () {
     if (isOpen('moreMenu')) { closeMenu(); return true; }
+    if (isOpen('editor')) { history.back(); return true; }
     if (isOpen('selMenu')) { closeSelMenu(); return true; }
     if (isOpen('albumModal')) { history.back(); return true; }
     if (isFs) { setFs(false); return true; }
@@ -1615,6 +1692,368 @@
     setOrientIdx((orientIdx + 1) % ORIENT_NAMES.length);
     toast(ORIENT_NAMES[orientIdx]);
     showControls();
+  });
+
+  // ============================================================
+  // Editor de fotos: recortar, girar, ajustar, filtros e salvar cópia
+  // ============================================================
+  const DEPTH = { viewer: 1, album: 2, editor: 2 };
+
+  window.addEventListener('popstate', () => {
+    const d = DEPTH[history.state && history.state.overlay] || 0;
+    if (isOpen('editor') && d < 2) closeEditor(true);
+    if (isOpen('albumModal') && d < 2) closeAlbumModal(true);
+    if (isOpen('viewer') && d < 1) closeViewer(true);
+  });
+
+  const ED_INIT = { rot: 0, fh: false, fv: false, crop: { x: 0, y: 0, w: 1, h: 1 }, b: 0, c: 0, s: 0, warm: 0, pf: 'none' };
+  const ED_PRESETS = {
+    none:    { label: 'Original', pf: 'none', warm: 0 },
+    bw:      { label: 'P&B', pf: 'grayscale(1)', warm: 0 },
+    sepia:   { label: 'Sépia', pf: 'sepia(0.85)', warm: 0 },
+    vivid:   { label: 'Vívido', pf: 'saturate(1.6) contrast(1.08)', warm: 0 },
+    cool:    { label: 'Frio', pf: 'none', warm: -35 },
+    warm:    { label: 'Quente', pf: 'none', warm: 35 },
+    vintage: { label: 'Vintage', pf: 'sepia(0.4) contrast(0.92) brightness(1.05)', warm: 12 }
+  };
+  const ED_RATIOS = { 'Livre': null, '1:1': 1, '4:5': 0.8, '16:9': 16 / 9 };
+
+  let edImg = null, edCur = null, edDraft = null, edRatio = null, edRatioName = 'Livre';
+  let edHist = [], edIdx = 0, edTab = 'adjust', cropDrag = null;
+  const edClone = s => JSON.parse(JSON.stringify(s));
+  const edBox = $('edBox');
+
+  function dims(s) {
+    const swap = s.rot % 180 !== 0;
+    return {
+      rw: swap ? edImg.naturalHeight : edImg.naturalWidth,
+      rh: swap ? edImg.naturalWidth : edImg.naturalHeight
+    };
+  }
+
+  function filterStr(s) {
+    const pf = ED_PRESETS[s.pf] ? ED_PRESETS[s.pf].pf : 'none';
+    return `brightness(${1 + s.b / 100}) contrast(${1 + s.c / 100}) saturate(${1 + s.s / 100})` +
+      (pf !== 'none' ? ' ' + pf : '');
+  }
+
+  // Desenha a foto editada num canvas. sc = escala (1 = resolução original do recorte)
+  function drawEdit(cv, sc, s, useCrop) {
+    const { rw, rh } = dims(s);
+    const cr = useCrop ? s.crop : { x: 0, y: 0, w: 1, h: 1 };
+    const cx = cr.x * rw, cy = cr.y * rh, cw = cr.w * rw, ch = cr.h * rh;
+    cv.width = Math.max(1, Math.round(cw * sc));
+    cv.height = Math.max(1, Math.round(ch * sc));
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.save();
+    ctx.scale(sc, sc);
+    ctx.translate(-cx, -cy);
+    ctx.translate(rw / 2, rh / 2);
+    ctx.scale(s.fh ? -1 : 1, s.fv ? -1 : 1);
+    ctx.rotate(s.rot * Math.PI / 180);
+    ctx.filter = filterStr(s);
+    ctx.drawImage(edImg, -edImg.naturalWidth / 2, -edImg.naturalHeight / 2);
+    ctx.restore();
+    if (s.warm) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = Math.min(1, Math.abs(s.warm) / 100 * 0.45);
+      ctx.fillStyle = s.warm > 0 ? '#ffb06a' : '#6aa8ff';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.restore();
+    }
+  }
+
+  function drawEd() {
+    if (!edImg || !edCur) return;
+    const cropTab = edTab === 'crop';
+    const s = cropTab ? { ...edCur, crop: { x: 0, y: 0, w: 1, h: 1 } } : edCur;
+    const { rw, rh } = dims(s);
+    const effW = rw * s.crop.w, effH = rh * s.crop.h;
+    const sc = Math.min(1, 1400 / Math.max(effW, effH));
+    drawEdit($('edCanvas'), sc, s, true);
+    if (cropTab) positionCropOverlay();
+  }
+
+  function positionCropOverlay() {
+    if (!edDraft) return;
+    const stage = $('edStage').getBoundingClientRect();
+    const cv = $('edCanvas').getBoundingClientRect();
+    const ov = $('edCrop');
+    ov.style.left = (cv.left - stage.left) + 'px';
+    ov.style.top = (cv.top - stage.top) + 'px';
+    ov.style.width = cv.width + 'px';
+    ov.style.height = cv.height + 'px';
+    const b = edBox.style;
+    b.left = (edDraft.x * 100) + '%';
+    b.top = (edDraft.y * 100) + '%';
+    b.width = (edDraft.w * 100) + '%';
+    b.height = (edDraft.h * 100) + '%';
+  }
+
+  function fitDraftRatio() {
+    if (!edRatio || !edDraft) return;
+    const { rw, rh } = dims(edCur);
+    const cx = edDraft.x + edDraft.w / 2, cy = edDraft.y + edDraft.h / 2;
+    let w = edDraft.w, h = w * rw / (edRatio * rh);
+    if (h > edDraft.h) { h = edDraft.h; w = h * edRatio * rh / rw; }
+    edDraft = { x: clamp(cx - w / 2, 0, 1 - w), y: clamp(cy - h / 2, 0, 1 - h), w, h };
+  }
+
+  function applyRatio(d, hnd) {
+    const { rw, rh } = dims(edCur);
+    const w = d.w, h = w * rw / (edRatio * rh);
+    const x = hnd.includes('l') ? d.x + d.w - w : d.x;
+    const y = hnd.includes('t') ? d.y + d.h - h : d.y;
+    return { x: clamp(x, 0, 1 - w), y: clamp(y, 0, 1 - h), w, h };
+  }
+
+  edBox.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    cropDrag = { hnd: e.target.dataset.h || 'move', x: e.clientX, y: e.clientY, s: edClone(edDraft) };
+    edBox.setPointerCapture(e.pointerId);
+  });
+
+  edBox.addEventListener('pointermove', e => {
+    if (!cropDrag) return;
+    const r = $('edCanvas').getBoundingClientRect();
+    const dx = (e.clientX - cropDrag.x) / r.width;
+    const dy = (e.clientY - cropDrag.y) / r.height;
+    const s = cropDrag.s, min = 0.08, hn = cropDrag.hnd;
+    let d;
+    if (hn === 'move') {
+      d = { x: clamp(s.x + dx, 0, 1 - s.w), y: clamp(s.y + dy, 0, 1 - s.h), w: s.w, h: s.h };
+    } else {
+      let x0 = s.x, y0 = s.y, x1 = s.x + s.w, y1 = s.y + s.h;
+      if (hn.includes('l')) x0 = clamp(s.x + dx, 0, x1 - min);
+      if (hn.includes('r')) x1 = clamp(x1 + dx, x0 + min, 1);
+      if (hn.includes('t')) y0 = clamp(s.y + dy, 0, y1 - min);
+      if (hn.includes('b')) y1 = clamp(y1 + dy, y0 + min, 1);
+      d = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      if (edRatio) d = applyRatio(d, hn);
+    }
+    edDraft = d;
+    positionCropOverlay();
+  });
+
+  const endCrop = () => { cropDrag = null; };
+  edBox.addEventListener('pointerup', endCrop);
+  edBox.addEventListener('pointercancel', endCrop);
+
+  function updateEdUI() {
+    $('edUndo').disabled = edIdx === 0;
+    $('edRedo').disabled = edIdx >= edHist.length - 1;
+  }
+
+  function preview(next) {
+    edCur = next;
+    drawEd();
+  }
+
+  function commit(next) {
+    edHist = edHist.slice(0, edIdx + 1);
+    edHist.push(edClone(next));
+    edIdx = edHist.length - 1;
+    edCur = edClone(next);
+    drawEd();
+    renderPanel();
+    updateEdUI();
+  }
+
+  function afterHistoryMove() {
+    if (edTab === 'crop') edDraft = edClone(edCur.crop);
+    drawEd();
+    renderPanel();
+    updateEdUI();
+  }
+
+  $('edUndo').addEventListener('click', () => {
+    if (edIdx > 0) { edIdx--; edCur = edClone(edHist[edIdx]); afterHistoryMove(); }
+  });
+  $('edRedo').addEventListener('click', () => {
+    if (edIdx < edHist.length - 1) { edIdx++; edCur = edClone(edHist[edIdx]); afterHistoryMove(); }
+  });
+
+  function rotateCW(s) {
+    const c = s.crop;
+    return { ...s, rot: (s.rot + 90) % 360, fh: s.fv, fv: s.fh,
+      crop: { x: 1 - (c.y + c.h), y: c.x, w: c.h, h: c.w } };
+  }
+  function rotateCCW(s) {
+    const c = s.crop;
+    return { ...s, rot: (s.rot + 270) % 360, fh: s.fv, fv: s.fh,
+      crop: { x: c.y, y: 1 - (c.x + c.w), w: c.h, h: c.w } };
+  }
+  function flipHoriz(s) {
+    const c = s.crop;
+    return { ...s, fh: !s.fh, crop: { x: 1 - (c.x + c.w), y: c.y, w: c.w, h: c.h } };
+  }
+  function flipVert(s) {
+    const c = s.crop;
+    return { ...s, fv: !s.fv, crop: { x: c.x, y: 1 - (c.y + c.h), w: c.w, h: c.h } };
+  }
+
+  function setEdTab(tab) {
+    if (!edCur) return;
+    edTab = tab;
+    if (tab === 'crop') {
+      edDraft = edClone(edCur.crop);
+      edRatio = null;
+      edRatioName = 'Livre';
+    } else {
+      edDraft = null;
+    }
+    $('edCrop').hidden = tab !== 'crop';
+    drawEd();
+    renderPanel();
+  }
+
+  document.querySelectorAll('.ed-tab').forEach(t => {
+    t.addEventListener('click', () => setEdTab(t.dataset.tab));
+  });
+
+  function sliderRow(key, label) {
+    return `<div class="ed-slider"><label>${label}</label>
+      <input type="range" min="-100" max="100" value="${edCur[key]}" data-slider="${key}"></div>`;
+  }
+
+  function renderPanel() {
+    const P = $('edPanel');
+    document.querySelectorAll('.ed-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === edTab));
+    if (!edCur) { P.innerHTML = ''; return; }
+
+    if (edTab === 'crop') {
+      P.innerHTML = `
+        <div class="ed-row">
+          ${Object.keys(ED_RATIOS).map(k =>
+            `<button class="ed-chip${k === edRatioName ? ' active' : ''}" data-act="ratio" data-val="${k}">${k}</button>`
+          ).join('')}
+        </div>
+        <div class="ed-row" style="margin-top:12px;justify-content:flex-end">
+          <button class="ed-chip" data-act="cropCancel">Cancelar</button>
+          <button class="ed-chip active" data-act="cropApply">Aplicar corte</button>
+        </div>`;
+    } else if (edTab === 'rotate') {
+      P.innerHTML = `
+        <div class="ed-row">
+          <button class="ed-chip" data-act="rotL">↺ Girar esquerda</button>
+          <button class="ed-chip" data-act="rotR">↻ Girar direita</button>
+          <button class="ed-chip" data-act="flipH">⇋ Espelhar</button>
+          <button class="ed-chip" data-act="flipV">⇵ Espelhar vertical</button>
+        </div>`;
+    } else if (edTab === 'adjust') {
+      P.innerHTML = sliderRow('b', 'Brilho') + sliderRow('c', 'Contraste') +
+        sliderRow('s', 'Saturação') + sliderRow('warm', 'Calor');
+    } else if (edTab === 'filter') {
+      P.innerHTML = `<div class="ed-row">
+        ${Object.keys(ED_PRESETS).map(k =>
+          `<button class="ed-chip${edCur.pf === k ? ' active' : ''}" data-act="preset" data-val="${k}">${ED_PRESETS[k].label}</button>`
+        ).join('')}
+      </div>`;
+    }
+  }
+
+  $('edPanel').addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (!el || !edCur) return;
+    const act = el.dataset.act, val = el.dataset.val;
+    if (act === 'ratio') {
+      edRatioName = val;
+      edRatio = ED_RATIOS[val];
+      fitDraftRatio();
+      renderPanel();
+      positionCropOverlay();
+    } else if (act === 'cropApply') {
+      commit({ ...edCur, crop: edClone(edDraft) });
+      setEdTab('adjust');
+    } else if (act === 'cropCancel') {
+      setEdTab('adjust');
+    } else if (act === 'rotL') commit(rotateCCW(edCur));
+    else if (act === 'rotR') commit(rotateCW(edCur));
+    else if (act === 'flipH') commit(flipHoriz(edCur));
+    else if (act === 'flipV') commit(flipVert(edCur));
+    else if (act === 'preset') commit({ ...edCur, pf: val, warm: ED_PRESETS[val].warm });
+  });
+
+  $('edPanel').addEventListener('input', e => {
+    const k = e.target.dataset.slider;
+    if (k) preview({ ...edCur, [k]: Number(e.target.value) });
+  });
+  $('edPanel').addEventListener('change', e => {
+    const k = e.target.dataset.slider;
+    if (k) commit({ ...edCur, [k]: Number(e.target.value) });
+  });
+
+  function openEditor(p) {
+    edHist = [edClone(ED_INIT)];
+    edIdx = 0;
+    edCur = edClone(ED_INIT);
+    edTab = 'adjust';
+    edDraft = null;
+    edImg = new Image();
+    edImg.onload = () => {
+      $('editor').classList.add('open');
+      history.pushState({ overlay: 'editor' }, '');
+      setEdTab('adjust');
+      updateEdUI();
+    };
+    edImg.onerror = () => toast('Não consegui abrir esta foto');
+    edImg.src = p.url;
+  }
+
+  function closeEditor(fromBack) {
+    if (!isOpen('editor')) return;
+    $('editor').classList.remove('open');
+    edImg = null;
+    edCur = null;
+    edDraft = null;
+    if (!fromBack && history.state && history.state.overlay === 'editor') history.back();
+  }
+
+  $('edCancel').addEventListener('click', () => closeEditor(false));
+
+  window.addEventListener('resize', () => { if (isOpen('editor')) drawEd(); });
+
+  async function saveEdited() {
+    if (!edImg || !edCur) return;
+    const full = document.createElement('canvas');
+    drawEdit(full, 1, edCur, true);
+    const name = `Galeria_editada_${Date.now()}.jpg`;
+    try {
+      if (isNative()) {
+        const dataUrl = full.toDataURL('image/jpeg', 0.92);
+        await getPlugin().saveCopy({ data: dataUrl, name });
+        await nativeLoad();
+      } else {
+        const blob = await new Promise(r => full.toBlob(r, 'image/jpeg', 0.92));
+        items.push({
+          id: nextId++, key: 'file:' + name + ':' + blob.size + ':' + Date.now(),
+          mid: null, bucket: '', name, url: URL.createObjectURL(blob),
+          date: Date.now(), type: 'image'
+        });
+      }
+      closeEditor(false);
+      setTimeout(() => { if (isOpen('viewer')) closeViewer(false); }, 350);
+      render();
+      replayClass($('grid'), 'enter');
+      toast('Cópia salva na galeria');
+    } catch (e) {
+      toast('Não consegui salvar: ' + errText(e));
+    }
+  }
+
+  $('edSave').addEventListener('click', saveEdited);
+
+  $('btnMenuEdit').addEventListener('click', () => {
+    closeMenu();
+    const p = currentItem();
+    if (!p || p.type !== 'image' || /\.gif$/i.test(p.name)) {
+      toast('Só é possível editar fotos JPEG ou PNG');
+      return;
+    }
+    openEditor(p);
   });
 
   // ----- Teclado -----
