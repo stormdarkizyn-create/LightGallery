@@ -7,6 +7,7 @@ import android.content.ContentUris;
 import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.pm.PackageManager;
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -388,6 +389,45 @@ public class GalleryMediaPlugin extends Plugin {
                 if (recognizer != null) recognizer.close();
             }
         });
+    }
+
+    // Compartilha uma ou várias mídias pelo menu de compartilhar do Android
+    @PluginMethod
+    public void shareMedias(PluginCall call) {
+        if (!hasAccess()) {
+            call.reject("Permissão não concedida");
+            return;
+        }
+        JSONArray ids = call.getData().optJSONArray("ids");
+        JSONArray types = call.getData().optJSONArray("types");
+        if (ids == null || ids.length() == 0) {
+            call.reject("Nada para compartilhar");
+            return;
+        }
+        try {
+            ArrayList<Uri> uris = new ArrayList<>();
+            boolean allImages = true, allVideos = true;
+            for (int i = 0; i < ids.length(); i++) {
+                uris.add(mediaUri(ids.getLong(i)));
+                boolean video = types != null && "video".equals(types.optString(i));
+                if (video) allImages = false; else allVideos = false;
+            }
+            boolean multi = uris.size() > 1;
+            Intent send = new Intent(multi ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND);
+            if (multi) {
+                send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+            } else {
+                send.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+            }
+            send.setType(allImages ? "image/*" : (allVideos ? "video/*" : "*/*"));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent chooser = Intent.createChooser(send, "Compartilhar");
+            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(chooser);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Falha ao compartilhar: " + e.getMessage());
+        }
     }
 
     // Nomes dos ícones de tela inicial (cada um é um "alias" declarado no manifest)
