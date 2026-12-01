@@ -27,9 +27,10 @@ jobs:
           npm install
           npx cap add android
 
-      - name: Adicionar permissões
+      - name: Permissões, ícones e atalhos da tela inicial
         run: |
           python3 - <<'PY'
+          import re
           p = 'android/app/src/main/AndroidManifest.xml'
           s = open(p).read()
           perms = '''    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
@@ -38,19 +39,45 @@ jobs:
               <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
           '''
           s = s.replace('<application', perms + '    <application', 1)
+          # a MainActivity deixa de ser o ícone da tela inicial; quem faz esse papel são os atalhos abaixo
+          s = re.sub(r'(<activity[^>]*android:name="\.MainActivity"[^>]*>.*?)<intent-filter>.*?</intent-filter>(.*?</activity>)', r'\1\2', s, count=1, flags=re.S)
+          icons = [
+              ('BorboletaBranca', 'ic_borboleta_branca', True),
+              ('BorboletaAmarela', 'ic_borboleta_amarela', False),
+              ('ArvoreVerde', 'ic_arvore_verde', False),
+              ('FlorBranca', 'ic_flor_branca', False),
+              ('FlorColorida', 'ic_flor_colorida', False),
+              ('ArvoreBranca', 'ic_arvore_branca', False),
+          ]
+          aliases = ''
+          for name, res, on in icons:
+              enabled = 'true' if on else 'false'
+              aliases += (
+                  f'<activity-alias android:name=".Icone{name}" android:enabled="{enabled}" '
+                  f'android:exported="true" android:label="Galeria" android:icon="@mipmap/{res}" '
+                  f'android:targetActivity=".MainActivity">'
+                  '<intent-filter><action android:name="android.intent.action.MAIN"/>'
+                  '<category android:name="android.intent.category.LAUNCHER"/></intent-filter>'
+                  '</activity-alias>'
+              )
+          s = s.replace('</application>', aliases + '</application>', 1)
           open(p, 'w').write(s)
+          print('manifest atualizado')
           PY
 
       - name: Plugin nativo e dependências de IA
         run: |
           mkdir -p android/app/src/main/java/com/galeria/app
           cp GalleryMediaPlugin.java MainActivity.java android/app/src/main/java/com/galeria/app/
+          mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+          cp ic_*.png android/app/src/main/res/mipmap-xxxhdpi/
           python3 - <<'PY'
           p = 'android/app/build.gradle'
           s = open(p).read()
           deps = 'dependencies {\n    implementation "com.google.mlkit:image-labeling:17.0.8"\n    implementation "com.google.mlkit:text-recognition:16.0.1"\n'
           s = s.replace('dependencies {', deps, 1)
           open(p, 'w').write(s)
+          print('ML Kit adicionado ao Gradle')
           PY
 
       - name: Sincronizar Capacitor
