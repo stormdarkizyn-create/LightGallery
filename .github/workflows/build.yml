@@ -55,6 +55,7 @@ jobs:
           import android.content.pm.ActivityInfo;
           import android.database.Cursor;
           import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Environment;
@@ -72,13 +73,27 @@ jobs:
           import com.getcapacitor.annotation.Permission;
           import com.getcapacitor.annotation.PermissionCallback;
 
+          import com.google.android.gms.tasks.Tasks;
+          import com.google.mlkit.vision.common.InputImage;
+          import com.google.mlkit.vision.label.ImageLabel;
+          import com.google.mlkit.vision.label.ImageLabeler;
+          import com.google.mlkit.vision.label.ImageLabeling;
+          import com.google.mlkit.vision.label.ImageLabelerOptions;
+          import com.google.mlkit.vision.text.Text;
+          import com.google.mlkit.vision.text.TextRecognition;
+          import com.google.mlkit.vision.text.TextRecognizer;
+          import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+
           import org.json.JSONArray;
 
           import java.io.ByteArrayOutputStream;
           import java.io.File;
+          import java.io.InputStream;
           import java.io.OutputStream;
           import java.util.ArrayList;
           import java.util.List;
+          import java.util.concurrent.ExecutorService;
+          import java.util.concurrent.Executors;
 
           @CapacitorPlugin(
               name = "Media",
@@ -90,6 +105,8 @@ jobs:
           public class GalleryMediaPlugin extends Plugin {
 
               public static final int REQ_DELETE = 4721;
+
+              private final ExecutorService analyzeExec = Executors.newSingleThreadExecutor();
 
               private String alias() {
                   return Build.VERSION.SDK_INT >= 33 ? "photos" : "storage";
@@ -260,7 +277,6 @@ jobs:
                   }
                   try {
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                          // Android 11+: o sistema mostra a confirmação e apaga do celular
                           PendingIntent pi = MediaStore.createDeleteRequest(cr, uris);
                           getActivity().startIntentSenderForResult(pi.getIntentSender(), REQ_DELETE, null, 0, 0, 0);
                           JSObject r = new JSObject();
@@ -282,7 +298,6 @@ jobs:
                   }
               }
 
-              // Salva a foto editada como uma cópia nova, em Pictures/Galeria
               @PluginMethod
               public void saveCopy(PluginCall call) {
                   if (!hasAccess()) {
@@ -331,77 +346,56 @@ jobs:
                   }
               }
 
-              @PluginMethod
-              public void setOrientation(PluginCall call) {
-                  String mode = call.getData().optString("mode", "auto");
-                  final int orientation;
-                  if ("landscape".equals(mode)) {
-                      orientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
-                  } else if ("portrait".equals(mode)) {
-                      orientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
-                  } else {
-                      orientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
-                  }
-                  getActivity().runOnUiThread(() -> getActivity().setRequestedOrientation(orientation));
-                  call.resolve();
-              }
-          }
-          JAVA
-
-          cat > android/app/src/main/java/com/galeria/app/MainActivity.java <<'JAVA'
-          package com.galeria.app;
-
-          import android.content.Intent;
-          import android.os.Bundle;
-
-          import androidx.activity.OnBackPressedCallback;
-
-          import com.getcapacitor.BridgeActivity;
-
-          public class MainActivity extends BridgeActivity {
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  registerPlugin(GalleryMediaPlugin.class);
-                  super.onCreate(savedInstanceState);
-
-                  getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-                      @Override
-                      public void handleOnBackPressed() {
-                          final OnBackPressedCallback self = this;
-                          getBridge().getWebView().evaluateJavascript(
-                              "(function(){ return (typeof window.galeriaBack === 'function') ? window.galeriaBack() : false; })()",
-                              value -> {
-                                  if ("true".equals(value)) return;
-                                  self.setEnabled(false);
-                                  getOnBackPressedDispatcher().onBackPressed();
-                                  self.setEnabled(true);
-                              });
+              // Carrega a imagem (ou a primeira imagem do vídeo) em tamanho reduzido para análise
+              private Bitmap loadForAnalysis(long id, boolean isVideo) throws Exception {
+                  ContentResolver cr = getContext().getContentResolver();
+                  if (isVideo) {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                          Uri uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id);
+                          return cr.loadThumbnail(uri, new Size(512, 512), null);
                       }
-                  });
-              }
-
-              @Override
-              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-                  super.onActivityResult(requestCode, resultCode, data);
-                  if (requestCode == GalleryMediaPlugin.REQ_DELETE) {
-                      final boolean ok = resultCode == RESULT_OK;
-                      getBridge().getWebView().evaluateJavascript(
-                          "window.galeriaDeleteResult && window.galeriaDeleteResult(" + ok + ")", null);
+                      return MediaStore.Video.Thumbnails.getThumbnail(cr, id, MediaStore.Video.Thumbnails.MINI_KIND, null);
+                  }
+                  Uri uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id);
+                  BitmapFactory.Options bounds = new BitmapFactory.Options();
+                  bounds.inJustDecodeBounds = true;
+                  try (InputStream is = cr.openInputStream(uri)) {
+                      BitmapFactory.decodeStream(is, null, bounds);
+                  }
+                  int sample = 1;
+                  int max = Math.max(bounds.outWidth, bounds.outHeight);
+                  while (max / sample > 1024) sample *= 2;
+                  BitmapFactory.Options opts = new BitmapFactory.Options();
+                  opts.inSampleSize = sample;
+                  try (InputStream is2 = cr.openInputStream(uri)) {
+                      return BitmapFactory.decodeStream(is2, null, opts);
                   }
               }
-          }
-          JAVA
 
-      - name: Sincronizar Capacitor
-        run: npx cap sync android
-
-      - name: Gerar APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: galeria-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+              // Analisa um lote de mídias no aparelho: rótulos em inglês (o app traduz) e texto reconhecido
+              @PluginMethod
+              public void analyzeMedias(PluginCall call) {
+                  if (!hasAccess()) {
+                      call.reject("Permissão não concedida");
+                      return;
+                  }
+                  JSONArray ids = call.getData().optJSONArray("ids");
+                  JSONArray types = call.getData().optJSONArray("types");
+                  if (ids == null) {
+                      call.reject("Nenhum item para analisar");
+                      return;
+                  }
+                  analyzeExec.execute(() -> {
+                      ImageLabeler labeler = null;
+                      TextRecognizer recognizer = null;
+                      try {
+                          labeler = ImageLabeling.getClient(new ImageLabelerOptions.Builder().setConfidenceThreshold(0.55f).build());
+                          recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+                          JSArray out = new JSArray();
+                          for (int i = 0; i < ids.length(); i++) {
+                              JSObject entry = new JSObject();
+                              try {
+                                  long id = ids.getLong(i);
+                                  boolean isVideo = types != null && "video".equals(types.optString(i));
+                                  entry.put("id", id);
+             
