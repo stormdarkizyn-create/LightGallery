@@ -4,7 +4,9 @@ import android.Manifest;
 import android.app.PendingIntent;
 import android.content.ContentResolver;
 import android.content.ContentUris;
+import android.content.ComponentName;
 import android.content.ContentValues;
+import android.content.pm.PackageManager;
 import android.content.pm.ActivityInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -386,6 +388,31 @@ public class GalleryMediaPlugin extends Plugin {
                 if (recognizer != null) recognizer.close();
             }
         });
+    }
+
+    // Nomes dos ícones de tela inicial (cada um é um "alias" declarado no manifest)
+    private static final String[] LAUNCHER_ALIASES = {
+        "BorboletaBranca", "BorboletaAmarela", "ArvoreVerde", "FlorBranca", "FlorColorida", "ArvoreBranca"
+    };
+
+    // Ativa só o alias escolhido e desativa os demais: o ícone da tela inicial muda
+    @PluginMethod
+    public void setLauncherIcon(PluginCall call) {
+        String chosen = call.getData().optString("alias", "BorboletaBranca");
+        PackageManager pm = getContext().getPackageManager();
+        String pkg = getContext().getPackageName();
+        try {
+            for (String a : LAUNCHER_ALIASES) {
+                ComponentName cn = new ComponentName(pkg, pkg + ".Icone" + a);
+                int state = a.equals(chosen)
+                    ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+                pm.setComponentEnabledSetting(cn, state, PackageManager.DONT_KILL_APP);
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Falha ao trocar o ícone: " + e.getMessage());
+        }
     }
 
     @PluginMethod
