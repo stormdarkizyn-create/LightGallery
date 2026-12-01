@@ -344,7 +344,7 @@ public class GalleryMediaPlugin extends Plugin {
             ImageLabeler labeler = null;
             TextRecognizer recognizer = null;
             try {
-                labeler = ImageLabeling.getClient(new ImageLabelerOptions.Builder().setConfidenceThreshold(0.55f).build());
+                labeler = ImageLabeling.getClient(new ImageLabelerOptions.Builder().setConfidenceThreshold(0.35f).build());
                 recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
                 JSArray out = new JSArray();
                 for (int i = 0; i < ids.length(); i++) {
@@ -368,7 +368,7 @@ public class GalleryMediaPlugin extends Plugin {
                                 lab.put(o);
                             }
                             String t = text.getText().replace('\n', ' ');
-                            if (t.length() > 300) t = t.substring(0, 300);
+                            if (t.length() > 600) t = t.substring(0, 600);
                             entry.put("labels", lab);
                             entry.put("text", t);
                             bmp.recycle();

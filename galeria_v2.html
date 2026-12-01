@@ -849,7 +849,7 @@
   function computeVisible() {
     if (filter.type === 'fav') visible = items.filter(isFav);
     else if (filter.type === 'album') visible = items.filter(p => inAlbum(p, filter.value));
-    else if (filter.type === 'search') visible = items.filter(p => matchesQuery(p, filter.value));
+    else if (filter.type === 'search') { visible = searchResults(filter.value); return; }
     else if (filter.type === 'cat') {
       const c = CATS.find(x => x.id === filter.value);
       visible = c ? items.filter(c.test) : [];
@@ -946,10 +946,11 @@
     }
 
     const groups = [];
+    const flat = filter.type === 'search';
     for (const p of visible) {
-      const k = monthKey(p);
+      const k = flat ? 0 : monthKey(p);
       if (!groups.length || groups[groups.length - 1].key !== k) {
-        groups.push({ key: k, label: monthLabel(p), list: [] });
+        groups.push({ key: k, label: flat ? 'Resultados' : monthLabel(p), list: [] });
       }
       groups[groups.length - 1].list.push(p);
     }
@@ -2210,12 +2211,18 @@
   });
 
   // ============================================================
-  // Busca por conteúdo: rótulos e textos reconhecidos no aparelho (ML Kit)
+  // Busca por conteúdo v2: rótulos, texto, nome, pasta, tipo e data (ML Kit no aparelho)
   // ============================================================
-  const INDEX_KEY = 'galeria_indice_v1';
-  const PT_LABELS = {"car": "carro", "vehicle": "veículo", "motor vehicle": "veículo", "land vehicle": "veículo", "wheel": "roda", "tire": "pneu", "truck": "caminhão", "bus": "ônibus", "motorcycle": "moto", "bicycle": "bicicleta", "airplane": "avião", "boat": "barco", "ship": "navio", "train": "trem", "road": "estrada", "street": "rua", "bridge": "ponte", "building": "prédio", "house": "casa", "architecture": "arquitetura", "skyscraper": "arranha-céu", "city": "cidade", "town": "cidade", "night": "noite", "night sky": "céu noturno", "sky": "céu", "cloud": "nuvem", "sunset": "pôr do sol", "sunrise": "nascer do sol", "sun": "sol", "moon": "lua", "star": "estrela", "rain": "chuva", "snow": "neve", "fog": "neblina", "lightning": "raio", "water": "água", "sea": "mar", "ocean": "oceano", "beach": "praia", "lake": "lago", "river": "rio", "waterfall": "cachoeira", "mountain": "montanha", "hill": "colina", "desert": "deserto", "forest": "floresta", "tree": "árvore", "plant": "planta", "flower": "flor", "grass": "grama", "leaf": "folha", "garden": "jardim", "park": "parque", "field": "campo", "animal": "animal", "dog": "cachorro", "cat": "gato", "bird": "pássaro", "fish": "peixe", "horse": "cavalo", "insect": "inseto", "butterfly": "borboleta", "person": "pessoa", "man": "homem", "woman": "mulher", "child": "criança", "baby": "bebê", "face": "rosto", "smile": "sorriso", "hair": "cabelo", "eye": "olho", "hand": "mão", "selfie": "selfie", "crowd": "multidão", "clothing": "roupa", "dress": "vestido", "shirt": "camiseta", "shoe": "sapato", "hat": "chapéu", "glasses": "óculos", "jewellery": "joia", "jewelry": "joia", "bag": "bolsa", "food": "comida", "dish": "prato", "meal": "refeição", "breakfast": "café da manhã", "pizza": "pizza", "cake": "bolo", "dessert": "sobremesa", "fruit": "fruta", "vegetable": "legume", "bread": "pão", "meat": "carne", "coffee": "café", "drink": "bebida", "beverage": "bebida", "juice": "suco", "beer": "cerveja", "wine": "vinho", "restaurant": "restaurante", "kitchen": "cozinha", "furniture": "móvel", "chair": "cadeira", "table": "mesa", "bed": "cama", "sofa": "sofá", "room": "quarto", "living room": "sala", "door": "porta", "window": "janela", "lamp": "lâmpada", "light": "luz", "television": "televisão", "computer": "computador", "laptop": "notebook", "phone": "celular", "mobile phone": "celular", "camera": "câmera", "keyboard": "teclado", "screen": "tela", "display device": "tela", "text": "texto", "font": "fonte", "document": "documento", "paper": "papel", "book": "livro", "poster": "cartaz", "art": "arte", "painting": "pintura", "drawing": "desenho", "logo": "logotipo", "brand": "marca", "toy": "brinquedo", "ball": "bola", "sport": "esporte", "game": "jogo", "video game": "videogame", "music": "música", "guitar": "guitarra", "piano": "piano", "watch": "relógio", "clock": "relógio", "costume": "fantasia", "anime": "anime", "cartoon": "desenho animado", "illustration": "ilustração", "meme": "meme", "fire": "fogo", "smoke": "fumaça", "ice": "gelo", "darkness": "escuridão", "team": "time", "uniform": "uniforme", "helmet": "capacete", "weapon": "arma", "sword": "espada", "armour": "armadura", "robot": "robô", "monster": "monstro", "dragon": "dragão", "crystal": "cristal", "jewel": "joia", "night club": "balada", "party": "festa", "wedding": "casamento"};
-  const STOP_WORDS = new Set(["de", "do", "da", "dos", "das", "o", "a", "os", "as", "um", "uma", "na", "no", "nas", "nos", "em", "e", "com", "foto", "fotos", "imagem", "imagens", "video", "videos"]);
+  const INDEX_KEY = 'galeria_indice_v2';
   const normTxt = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const PT_LABELS = {"car": "carro", "vehicle": "veículo", "motor vehicle": "veículo", "land vehicle": "veículo", "wheel": "roda", "tire": "pneu", "truck": "caminhão", "bus": "ônibus", "motorcycle": "moto", "bicycle": "bicicleta", "airplane": "avião", "aircraft": "avião", "boat": "barco", "ship": "navio", "train": "trem", "road": "estrada", "street": "rua", "bridge": "ponte", "building": "prédio", "house": "casa", "architecture": "arquitetura", "skyscraper": "arranha-céu", "city": "cidade", "town": "cidade", "night": "noite", "night sky": "céu noturno", "sky": "céu", "cloud": "nuvem", "sunset": "pôr do sol", "sunrise": "nascer do sol", "sun": "sol", "moon": "lua", "star": "estrela", "rain": "chuva", "snow": "neve", "fog": "neblina", "lightning": "raio", "water": "água", "sea": "mar", "ocean": "oceano", "beach": "praia", "lake": "lago", "river": "rio", "waterfall": "cachoeira", "mountain": "montanha", "hill": "colina", "desert": "deserto", "forest": "floresta", "tree": "árvore", "plant": "planta", "flower": "flor", "grass": "grama", "leaf": "folha", "garden": "jardim", "park": "parque", "field": "campo", "animal": "animal", "dog": "cachorro", "cat": "gato", "bird": "pássaro", "fish": "peixe", "horse": "cavalo", "insect": "inseto", "butterfly": "borboleta", "person": "pessoa", "man": "homem", "woman": "mulher", "child": "criança", "baby": "bebê", "face": "rosto", "smile": "sorriso", "hair": "cabelo", "eye": "olho", "hand": "mão", "selfie": "selfie", "crowd": "multidão", "clothing": "roupa", "dress": "vestido", "shirt": "camiseta", "shoe": "sapato", "hat": "chapéu", "glasses": "óculos", "jewellery": "joia", "jewelry": "joia", "bag": "bolsa", "food": "comida", "dish": "prato", "meal": "refeição", "breakfast": "café da manhã", "pizza": "pizza", "cake": "bolo", "dessert": "sobremesa", "fruit": "fruta", "vegetable": "legume", "bread": "pão", "meat": "carne", "coffee": "café", "drink": "bebida", "beverage": "bebida", "juice": "suco", "beer": "cerveja", "wine": "vinho", "restaurant": "restaurante", "kitchen": "cozinha", "furniture": "móvel", "chair": "cadeira", "table": "mesa", "bed": "cama", "sofa": "sofá", "room": "quarto", "living room": "sala", "door": "porta", "window": "janela", "lamp": "lâmpada", "light": "luz", "television": "televisão", "computer": "computador", "laptop": "notebook", "phone": "celular", "mobile phone": "celular", "camera": "câmera", "keyboard": "teclado", "screen": "tela", "display device": "tela", "text": "texto", "font": "fonte", "document": "documento", "paper": "papel", "book": "livro", "poster": "cartaz", "art": "arte", "painting": "pintura", "drawing": "desenho", "logo": "logotipo", "brand": "marca", "toy": "brinquedo", "ball": "bola", "sport": "esporte", "game": "jogo", "video game": "videogame", "music": "música", "guitar": "guitarra", "piano": "piano", "watch": "relógio", "clock": "relógio", "costume": "fantasia", "anime": "anime", "cartoon": "desenho animado", "illustration": "ilustração", "meme": "meme", "fire": "fogo", "smoke": "fumaça", "ice": "gelo", "darkness": "escuridão", "team": "time", "uniform": "uniforme", "helmet": "capacete", "weapon": "arma", "sword": "espada", "armour": "armadura", "robot": "robô", "monster": "monstro", "dragon": "dragão", "crystal": "cristal", "jewel": "joia", "night club": "balada", "party": "festa", "wedding": "casamento", "money": "dinheiro", "currency": "dinheiro", "banknote": "dinheiro", "coin": "moeda", "card": "cartão", "credit card": "cartão", "receipt": "comprovante", "bill": "conta", "envelope": "envelope", "letter": "carta", "map": "mapa", "sign": "placa", "traffic sign": "placa", "signage": "placa", "vehicle registration plate": "placa de carro", "number plate": "placa de carro", "license plate": "placa de carro", "tree trunk": "tronco", "bush": "arbusto", "shrub": "arbusto", "moss": "musgo", "mushroom": "cogumelo", "rose": "rosa", "sunflower": "girassol", "palm tree": "palmeira", "cactus": "cacto", "pet": "pet", "rabbit": "coelho", "bear": "urso", "lion": "leão", "tiger": "tigre", "snake": "cobra", "frog": "sapo", "duck": "pato", "owl": "coruja", "eagle": "águia", "penguin": "pinguim", "shark": "tubarão", "whale": "baleia", "dolphin": "golfinho", "cow": "vaca", "pig": "porco", "sheep": "ovelha", "goat": "cabra", "camel": "camelo", "elephant": "elefante", "monkey": "macaco", "hamburger": "hambúrguer", "sandwich": "sanduíche", "salad": "salada", "soup": "sopa", "rice": "arroz", "egg": "ovo", "chocolate": "chocolate", "ice cream": "sorvete", "candy": "doce", "sushi": "sushi", "noodle": "macarrão", "steak": "bife", "bottle": "garrafa", "cup": "copo", "plate": "prato", "bowl": "tigela", "glass": "vidro", "cutlery": "talheres", "fork": "garfo", "spoon": "colher", "knife": "faca", "oven": "forno", "refrigerator": "geladeira", "microwave": "micro-ondas", "sink": "pia", "bathroom": "banheiro", "toilet": "vaso sanitário", "shower": "chuveiro", "bathtub": "banheira", "towel": "toalha", "pillow": "travesseiro", "blanket": "cobertor", "curtain": "cortina", "carpet": "tapete", "rug": "tapete", "shelf": "prateleira", "cabinet": "armário", "mirror": "espelho", "frame": "moldura", "picture frame": "moldura", "vase": "vaso", "candle": "vela", "flame": "chama", "stadium": "estádio", "court": "quadra", "swimming pool": "piscina", "pool": "piscina", "gym": "academia", "bicycle helmet": "capacete", "skateboard": "skate", "surfboard": "prancha de surfe", "snowboard": "snowboard", "skiing": "esqui", "tennis": "tênis", "soccer": "futebol", "football": "futebol", "basketball": "basquete", "baseball": "beisebol", "volleyball": "vôlei", "golf": "golfe", "racket": "raquete", "tent": "barraca", "campfire": "fogueira", "camping": "acampamento", "backpack": "mochila", "suitcase": "mala", "luggage": "bagagem", "airport": "aeroporto", "station": "estação", "bus stop": "ponto de ônibus", "church": "igreja", "castle": "castelo", "temple": "templo", "tower": "torre", "statue": "estátua", "monument": "monumento", "tunnel": "túnel", "highway": "rodovia", "parking lot": "estacionamento", "traffic light": "semáforo", "crosswalk": "faixa de pedestres", "sidewalk": "calçada", "store": "loja", "shop": "loja", "market": "mercado", "supermarket": "supermercado", "shopping mall": "shopping", "office": "escritório", "school": "escola", "classroom": "sala de aula", "hospital": "hospital", "pharmacy": "farmácia", "bank": "banco", "hotel": "hotel", "bedroom": "quarto", "hallway": "corredor", "staircase": "escada", "elevator": "elevador", "balcony": "varanda", "roof": "telhado", "fence": "cerca", "wall": "parede", "brick": "tijolo", "floor": "piso", "tile": "azulejo", "ceiling": "teto", "chandelier": "lustre", "bottle cap": "tampinha", "helicopter": "helicóptero", "drone": "drone", "rocket": "foguete", "satellite": "satélite", "planet": "planeta", "galaxy": "galáxia", "space": "espaço", "universe": "universo", "nebula": "nebulosa", "aurora": "aurora", "rainbow": "arco-íris", "thunderstorm": "tempestade", "storm": "tempestade", "hurricane": "furacão", "tornado": "tornado", "volcano": "vulcão", "cave": "caverna", "canyon": "cânion", "glacier": "geleira", "iceberg": "iceberg", "island": "ilha", "coast": "costa", "shore": "margem", "wave": "onda", "reef": "recife", "coral": "coral", "seashell": "concha", "sand": "areia", "dune": "duna", "rock": "rocha", "stone": "pedra", "gravel": "cascalho", "soil": "terra", "mud": "lama", "puddle": "poça", "swamp": "pântano", "marsh": "pântano", "meadow": "campina", "pasture": "pasto", "farm": "fazenda", "barn": "celeiro", "tractor": "trator", "harvest": "colheita", "wheat": "trigo", "corn": "milho", "vineyard": "vinhedo", "orchard": "pomar", "apple": "maçã", "banana": "banana", "orange": "laranja", "lemon": "limão", "strawberry": "morango", "grape": "uva", "watermelon": "melancia", "pineapple": "abacaxi", "coconut": "coco", "avocado": "abacate", "carrot": "cenoura", "tomato": "tomate", "potato": "batata", "onion": "cebola", "mango": "manga", "cherry": "cereja", "peach": "pêssego", "pear": "pera", "blueberry": "mirtilo", "lime": "lima", "pepper": "pimenta", "pancake": "panqueca", "waffle": "waffle", "cookie": "biscoito", "donut": "rosquinha", "popcorn": "pipoca", "cheese": "queijo", "milk": "leite", "tea": "chá", "water bottle": "garrafa de água", "smoothie": "vitamina", "cocktail": "coquetel", "whiskey": "uísque", "champagne": "champanhe", "bar": "bar", "pub": "bar", "nightclub": "balada", "concert": "show", "festival": "festival", "carnival": "carnaval", "parade": "desfile", "birthday": "aniversário", "cake decorating": "bolo", "christmas": "natal", "halloween": "halloween", "easter": "páscoa", "flag": "bandeira", "award": "prêmio", "trophy": "troféu", "medal": "medalha", "crown": "coroa", "ring": "anel", "necklace": "colar", "earring": "brinco", "bracelet": "pulseira", "wallet": "carteira", "purse": "bolsa", "handbag": "bolsa", "briefcase": "maleta", "umbrella": "guarda-chuva", "scarf": "cachecol", "glove": "luva", "sock": "meia", "boot": "bota", "sandal": "sandália", "sneaker": "tênis", "heel": "salto", "jacket": "jaqueta", "coat": "casaco", "sweater": "suéter", "jeans": "jeans", "trousers": "calça", "skirt": "saia", "swimwear": "roupa de banho", "bikini": "biquíni", "suit": "terno", "tie": "gravata", "mask": "máscara", "sunglasses": "óculos de sol", "eyebrow": "sobrancelha", "lip": "lábio", "mouth": "boca", "nose": "nariz", "ear": "orelha", "beard": "barba", "moustache": "bigode", "tattoo": "tatuagem", "makeup": "maquiagem", "lipstick": "batom", "nail": "unha", "finger": "dedo", "foot": "pé", "leg": "perna", "arm": "braço", "body": "corpo", "skin": "pele", "muscle": "músculo", "bone": "osso", "skeleton": "esqueleto", "human": "humano", "girl": "menina", "boy": "menino", "teen": "adolescente", "elder": "idoso", "couple": "casal", "family": "família", "friends": "amigos", "group": "grupo", "audience": "plateia", "queue": "fila", "sign language": "língua de sinais", "handwriting": "letra à mão", "calligraphy": "caligrafia", "number": "número", "symbol": "símbolo", "emblem": "emblema", "badge": "distintivo", "label": "etiqueta", "sticker": "adesivo", "stamp": "carimbo", "newspaper": "jornal", "magazine": "revista", "comic book": "quadrinho", "manga": "mangá", "notebook": "caderno", "pen": "caneta", "pencil": "lápis", "eraser": "borracha", "scissors": "tesoura", "ruler": "régua", "calculator": "calculadora", "chart": "gráfico", "diagram": "diagrama", "graph": "gráfico", "website": "site", "web page": "página da web", "menu": "cardápio", "app": "aplicativo", "icon": "ícone", "user interface": "interface", "chat": "conversa", "message": "mensagem", "speech bubble": "mensagem", "email": "e-mail", "notification": "notificação", "headphones": "fone de ouvido", "speaker": "alto-falante", "microphone": "microfone", "television set": "televisão", "remote control": "controle remoto", "router": "roteador", "printer": "impressora", "scanner": "scanner", "hard drive": "disco rígido", "usb": "pen drive", "cable": "cabo", "battery": "bateria", "charger": "carregador", "plug": "tomada", "socket": "tomada", "switch": "interruptor", "wire": "fio", "tool": "ferramenta", "hammer": "martelo", "wrench": "chave inglesa", "screwdriver": "chave de fenda", "drill": "furadeira", "saw": "serra", "brush": "pincel", "paint": "tinta", "palette": "paleta", "canvas": "tela de pintura", "easel": "cavalete", "sculpture": "escultura", "pottery": "cerâmica", "textile": "tecido", "fabric": "tecido", "knitting": "tricô", "thread": "linha", "needle": "agulha", "button": "botão", "zipper": "zíper", "lace": "renda", "pattern": "padrão", "texture": "textura", "geometry": "geometria", "circle": "círculo", "triangle": "triângulo", "square": "quadrado", "line": "linha", "spiral": "espiral", "wallpaper": "papel de parede", "gradient": "degradê", "blue": "azul", "red": "vermelho", "green": "verde", "yellow": "amarelo", "pink": "rosa", "purple": "roxo", "orange color": "laranja", "brown": "marrom", "black": "preto", "white": "branco", "grey": "cinza", "gray": "cinza", "silver": "prata", "gold": "dourado", "colorful": "colorido", "pattern art": "arte", "abstract": "abstrato", "pixel": "pixel", "digital art": "arte digital", "3d computer graphics": "3d", "render": "3d", "fractal": "fractal", "mosaic": "mosaico"};
+  const SYN = new Map();
+  [["carro", "carros", "automovel", "auto", "veiculo", "veiculos", "vehicle"], ["moto", "motocicleta", "motos"], ["comida", "alimento", "prato", "refeicao", "lanche", "almoco", "jantar", "cafe da manha", "pratos", "comidas"], ["bebida", "suco", "cerveja", "vinho", "drink", "refrigerante"], ["pessoa", "pessoas", "gente", "homem", "mulher", "crianca", "menino", "menina", "rosto", "selfie", "retrato", "humano", "familia", "amigos"], ["animal", "animais", "bicho", "bichos", "pet", "pets"], ["cachorro", "cachorros", "cao", "caes", "dog", "filhote"], ["gato", "gatos", "felino"], ["praia", "mar", "oceano", "litoral", "costa", "areia"], ["natureza", "paisagem", "paisagens", "campo", "floresta", "montanha", "verde", "planta", "plantas", "arvore", "arvores"], ["noite", "noturno", "escuro", "escuridao", "lua", "estrela", "estrelas", "ceu noturno"], ["sol", "por do sol", "nascer do sol", "ensolarado", "sunset"], ["ceu", "nuvem", "nuvens", "cloud"], ["captura", "capturas", "print", "prints", "screenshot", "screenshots", "tela", "printscreen"], ["video", "videos", "filme", "filmes", "clipe", "clipes"], ["gif", "gifs", "animado", "animada"], ["texto", "textos", "escrito", "palavra", "palavras", "letra", "letras", "documento", "documentos"], ["pix", "transferencia", "transferencias", "comprovante", "comprovantes", "pagamento", "pagamentos", "boleto", "recibo", "recibos"], ["dinheiro", "moeda", "moedas", "cedula", "reais", "real", "grana", "money"], ["celular", "celulares", "telefone", "smartphone"], ["computador", "computadores", "notebook", "laptop", "pc"], ["carro placa", "placa", "placas"], ["bolo", "doce", "sobremesa", "sobremesas", "cafe", "confeitaria"], ["casa", "casas", "residencia", "imovel", "predio", "predios", "construcao", "arquitetura"], ["cidade", "cidades", "rua", "ruas", "avenida", "urbano", "prédio"], ["flor", "flores", "jardim", "rosa", "girassol"], ["festa", "balada", "aniversario", "casamento", "show", "festival", "comemoracao"], ["roupa", "roupas", "vestido", "camiseta", "sapato", "sapatos", "tenis", "calca", "jaqueta", "casaco"], ["esporte", "esportes", "futebol", "basquete", "quadra", "bola", "jogo", "jogos", "videogame"], ["mapa", "mapas", "localizacao", "rota"]].forEach(g => {
+    const ng = g.map(normTxt);
+    ng.forEach(w => SYN.set(w, ng));
+  });
+  const STOP_WORDS = new Set(["de", "do", "da", "dos", "das", "o", "a", "os", "as", "um", "uma", "uns", "na", "no", "nas", "nos", "em", "e", "com", "por", "para", "pra", "que", "foto", "fotos", "imagem", "imagens", "mostra", "mostrar", "me", "meu", "minha", "meus", "minhas", "ou", "sem"].map(normTxt));
+  const MONTHS = ['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 
   function loadIndex() {
     try {
@@ -2236,17 +2243,80 @@
     return PT_LABELS[k] || k;
   }
 
+  // Guarda cada rótulo em português e em inglês, com a confiança do reconhecimento
   function buildEntry(res) {
-    const labels = (res.labels || []).map(l => ptLabel(l.t));
-    return { s: normTxt(labels.join(' ') + ' ' + (res.text || '')) };
+    return {
+      v: 2,
+      l: (res.labels || []).map(x => ({ n: normTxt(ptLabel(x.t) + ' ' + x.t), c: x.c || 0 })),
+      t: normTxt(res.text || '')
+    };
   }
 
-  function matchesQuery(p, q) {
+  // Variações de uma palavra: singular/plural e sinônimos
+  function termsFor(w) {
+    const out = new Set([w]);
+    if (w.length > 4 && w.endsWith('es')) out.add(w.slice(0, -2));
+    if (w.length > 3 && w.endsWith('s')) out.add(w.slice(0, -1));
+    for (const x of [...out]) (SYN.get(x) || []).forEach(s => out.add(s));
+    return [...out];
+  }
+
+  function searchWords(q) {
+    return normTxt(q).split(/[\s,;.!?]+/).filter(w => w.length > 1 && !STOP_WORDS.has(w));
+  }
+
+  function typeMatch(w, p) {
+    const e = searchIndex[p.key] || {};
+    const name = normTxt(p.name), bucket = normTxt(p.bucket);
+    if (['video','videos','filme','filmes','clipe','clipes'].includes(w)) return p.type === 'video';
+    if (['gif','gifs','animado','animada'].includes(w)) return name.endsWith('.gif');
+    if (['captura','capturas','print','prints','screenshot','screenshots','tela','telas','printscreen'].includes(w)) {
+      return /captur|screenshot/.test(bucket) || /captur|screenshot/.test(name) || (e.t || '').length > 15;
+    }
+    return false;
+  }
+
+  function dateMatch(w, date) {
+    const d = new Date(date || 0);
+    if (/^\d{4}$/.test(w)) return d.getFullYear() === Number(w);
+    const idx = MONTHS.indexOf(w);
+    return idx >= 0 && d.getMonth() === idx;
+  }
+
+  // Pontuação de uma foto para as palavras da busca. Todas as palavras precisam casar (E lógico).
+  function scoreItem(p, words) {
     const e = searchIndex[p.key];
-    if (!e || !e.s) return false;
-    const words = normTxt(q).split(/\s+/).filter(w => w && !STOP_WORDS.has(w));
-    if (!words.length) return false;
-    return words.every(w => e.s.includes(w));
+    if (!e || e.v !== 2) return 0;
+    const name = normTxt(p.name), bucket = normTxt(p.bucket);
+    let total = 0;
+    for (const w of words) {
+      const terms = termsFor(w);
+      let best = 0;
+      for (const t of terms) {
+        if (t.length < 2) continue;
+        for (const L of e.l) {
+          if (L.n.includes(t)) best = Math.max(best, 0.6 + L.c);
+        }
+        if (e.t.includes(t)) best = Math.max(best, 0.9);
+        if (name.includes(t) || bucket.includes(t)) best = Math.max(best, 0.7);
+      }
+      if (!best && (dateMatch(w, p.date) || typeMatch(w, p))) best = 0.8;
+      if (!best) return 0;
+      total += best;
+    }
+    return total;
+  }
+
+  function searchResults(q) {
+    const words = searchWords(q);
+    if (!words.length) return [];
+    const scored = [];
+    for (const p of items) {
+      const s = scoreItem(p, words);
+      if (s > 0) scored.push([s, p]);
+    }
+    scored.sort((a, b) => b[0] - a[0] || (b[1].date || 0) - (a[1].date || 0));
+    return scored.map(x => x[1]);
   }
 
   function setIdxStatus(t) {
@@ -2268,10 +2338,10 @@
         const results = (r && r.results) || [];
         batch.forEach((p, k) => {
           const res = results[k];
-          searchIndex[p.key] = res && !res.error ? buildEntry(res) : { s: '' };
+          searchIndex[p.key] = res && !res.error ? buildEntry(res) : { v: 2, l: [], t: '' };
         });
       } catch (e) {
-        batch.forEach(p => { searchIndex[p.key] = { s: '' }; });
+        batch.forEach(p => { searchIndex[p.key] = { v: 2, l: [], t: '' }; });
       }
       done += batch.length;
       setIdxStatus(`Indexando fotos: ${done} de ${todo.length}`);
