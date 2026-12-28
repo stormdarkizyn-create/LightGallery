@@ -561,6 +561,38 @@
   #subScreen.open .modal, #settings.open .modal { opacity: 1; }
   .icon-grid { grid-template-columns: repeat(3, 1fr); }
 
+  /* Cor do texto sobre a cor de destaque (clara ou escura) */
+  .chip.active, .seg-btn.active, .btn.primary, .gate .btn-main, .ed-chip.active, .col-preset.active .lbl {
+    color: var(--on-accent, #ffffff);
+  }
+  #subScreen { z-index: 66; }
+  #colPicker { z-index: 72; }
+  #colPicker .modal, #subScreen .modal { width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0; }
+  .collage .ed-stage { padding: 10px; }
+  #colCanvas { max-width: 100%; max-height: 100%; display: block; touch-action: none; border-radius: 6px; }
+  .col-pick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .col-pick { position: relative; border: 3px solid transparent; padding: 0; border-radius: 12px; overflow: hidden; background: none; cursor: pointer; }
+  .col-pick img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+  .col-pick.on { border-color: var(--accent); }
+  .col-pick.on::after {
+    content: '✓'; position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--accent); color: var(--on-accent, #fff); display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
+  }
+  .col-presets { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .col-preset {
+    flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #1f1f24;
+    color: #f2f2f5; border: 2px solid transparent; border-radius: 12px; padding: 6px 8px; font-size: 12px; cursor: pointer; min-width: 74px;
+  }
+  .col-preset svg { width: 40px; height: 40px; display: block; color: #f2f2f5; }
+  .col-preset.active { border-color: var(--accent); }
+  .ed-text-input {
+    width: 100%; background: #1f1f24; color: #f2f2f5; border: 1px solid #333; border-radius: 10px;
+    padding: 10px 12px; font-size: 15px; outline: none;
+  }
+  .ed-swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; padding: 0; }
+  .ed-swatch.active { border-color: var(--accent); }
+
   .toast {
     position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
     transform: translate(-50%, 12px); background: var(--surface); color: var(--text);
@@ -649,6 +681,7 @@
   </div>
   <div class="viewer-bottom">
     <button class="ibtn" id="btnAlbum" aria-label="Adicionar a álbum"><svg viewBox="0 0 48 48"><path d="M6 13a3 3 0 0 1 3-3h9l4 4h17a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" fill="url(#g)" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><path d="M24 23v10M19 28h10" stroke="#111" stroke-width="3" stroke-linecap="round"/></svg></button>
+    <button class="ibtn" id="btnCollage" aria-label="Colagem"></button>
     <button class="ibtn" id="btnShareV" aria-label="Compartilhar"><svg viewBox="0 0 48 48"><path d="M10 21v19a3 3 0 0 0 3 3h22a3 3 0 0 0 3-3V21" fill="url(#g)" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><path d="M24 5l9 10h-6v13h-6V15h-6z" fill="url(#g)" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/></svg></button>
     <button class="ibtn" id="btnEdit" aria-label="Editar foto"><svg viewBox="0 0 48 48"><path d="M10 38l3-10L32 7a4 4 0 0 1 6 6L19 34z" fill="url(#g)" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><path d="M29 10l6 6" stroke="#111" stroke-width="2.5"/></svg></button>
     <button class="ibtn danger" id="btnTrashV" aria-label="Apagar do celular"><svg viewBox="0 0 48 48"><path d="M12 14h24l-2 25H14z" fill="url(#g)" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><path d="M8 11h32M19 11V8h10v3M21 20v12M27 20v12" stroke="#111" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg></button>
@@ -693,6 +726,7 @@
     <button class="ed-tab" data-tab="crop">Recortar</button>
     <button class="ed-tab" data-tab="rotate">Girar</button>
     <button class="ed-tab" data-tab="adjust">Ajustar</button>
+    <button class="ed-tab" data-tab="text">Texto</button>
     <button class="ed-tab" data-tab="filter">Filtros</button>
   </div>
 </div>
@@ -718,6 +752,32 @@
   <div class="modal sheet-set">
     <div class="set-head"><button class="sel-btn" id="subBack" aria-label="Voltar"><svg viewBox="0 0 48 48"><path d="M30 10L16 24l14 14" fill="none" stroke="#111" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 10L16 24l14 14" fill="none" stroke="url(#g)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="subTitle"></span><span style="width:40px"></span></div>
     <div id="subBody"></div>
+  </div>
+</div>
+
+<div class="editor collage" id="collage">
+  <div class="ed-top">
+    <button class="btn" id="colClose" aria-label="Fechar">✕</button>
+    <button class="btn" id="colUndo" aria-label="Desfazer">↶</button>
+    <button class="btn" id="colRedo" aria-label="Refazer">↷</button>
+    <span class="spacer"></span>
+    <button class="btn primary" id="colSave">Salvar colagem</button>
+  </div>
+  <div class="ed-stage" id="colStage"><canvas id="colCanvas"></canvas></div>
+  <div class="ed-panel" id="colPanel"></div>
+  <div class="ed-tabs">
+    <button class="ed-tab" data-ctab="layout">Layout</button>
+    <button class="ed-tab" data-ctab="size">Tamanho</button>
+    <button class="ed-tab" data-ctab="text">Texto</button>
+    <button class="ed-tab" data-ctab="style">Estilo</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="colPicker">
+  <div class="modal sheet-set">
+    <div class="set-head"><button class="sel-btn" id="colPickBack" aria-label="Voltar"><svg viewBox="0 0 48 48"><path d="M30 10L16 24l14 14" fill="none" stroke="#111" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 10L16 24l14 14" fill="none" stroke="url(#g)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>Fotos da colagem</span><span style="width:40px"></span></div>
+    <div class="col-pick-grid" id="colPickGrid"></div>
+    <div class="row"><button class="btn primary" id="colPickGo" style="flex:1">Criar colagem</button></div>
   </div>
 </div>
 
@@ -1315,7 +1375,6 @@
     const msg = n === 1
       ? 'Apagar esta mídia do celular? Não será possível desfazer.'
       : `Apagar ${n} itens do celular? Não será possível desfazer.`;
-    if (!confirm(msg)) return;
 
     const nativeList = list.filter(p => p.mid != null);
     const localList = list.filter(p => p.mid == null);
@@ -1642,6 +1701,7 @@
       img.alt = p.name;
     }
     $('btnViewFav').classList.toggle('on', isFav(p));
+    $('btnCollage').style.display = (p.type === 'image' && !/\.gif$/i.test(p.name)) ? '' : 'none';
   }
 
   function go(delta) {
@@ -1684,6 +1744,8 @@
     if (isOpen('albumModal')) { history.back(); return true; }
     if (isFs) { setFs(false); return true; }
     if (isOpen('viewer')) { history.back(); return true; }
+    if (isOpen('collage')) { history.back(); return true; }
+    if (isOpen('colPicker')) { closeColPicker(false); return true; }
     if (isOpen('subScreen')) { closeSub(); return true; }
     if (isOpen('settings')) { history.back(); return true; }
     if ($('hdr').classList.contains('searching')) { closeSearch(); return true; }
@@ -1901,17 +1963,19 @@
   // ============================================================
   // Editor de fotos: recortar, girar, ajustar, filtros e salvar cópia
   // ============================================================
-  const DEPTH = { viewer: 1, album: 2, editor: 2, settings: 2 };
+  const DEPTH = { viewer: 1, album: 2, editor: 2, settings: 2, collage: 2, colpicker: 2 };
 
   window.addEventListener('popstate', () => {
     const d = DEPTH[history.state && history.state.overlay] || 0;
     if (isOpen('editor') && d < 2) closeEditor(true);
+    if (isOpen('collage') && d < 2) closeCollage(true);
+    if (isOpen('colPicker') && d < 2) closeColPicker(true);
     if (isOpen('albumModal') && d < 2) closeAlbumModal(true);
     if (isOpen('settings') && d < 2) closeSettings(true);
     if (isOpen('viewer') && d < 1) closeViewer(true);
   });
 
-  const ED_INIT = { rot: 0, fh: false, fv: false, crop: { x: 0, y: 0, w: 1, h: 1 }, b: 0, c: 0, s: 0, warm: 0, pf: 'none', expo: 0, sh: 0, hi: 0, sharp: 0 };
+  const ED_INIT = { rot: 0, fh: false, fv: false, crop: { x: 0, y: 0, w: 1, h: 1 }, b: 0, c: 0, s: 0, warm: 0, pf: 'none', expo: 0, sh: 0, hi: 0, sharp: 0, text: null };
   const ED_PRESETS = {
     none:    { label: 'Original', pf: 'none', warm: 0 },
     bw:      { label: 'P&B', pf: 'grayscale(1)', warm: 0 },
@@ -2018,6 +2082,21 @@
       ctx.globalAlpha = Math.min(1, Math.abs(s.warm) / 100 * 0.45);
       ctx.fillStyle = s.warm > 0 ? '#ffb06a' : '#6aa8ff';
       ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.restore();
+    }
+    if (s.text && s.text.t) {
+      ctx.save();
+      const fs = Math.max(8, (s.text.s || 0.06) * cv.width);
+      ctx.font = `bold ${fs}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(2, fs * 0.12);
+      ctx.strokeStyle = 'rgba(0,0,0,.65)';
+      const tx = (s.text.x ?? 0.5) * cv.width, ty = (s.text.y ?? 0.5) * cv.height;
+      ctx.strokeText(s.text.t, tx, ty);
+      ctx.fillStyle = s.text.c || '#ffffff';
+      ctx.fillText(s.text.t, tx, ty);
       ctx.restore();
     }
   }
@@ -2265,6 +2344,17 @@
         </div>
         <div class="ed-caption">${cur.l}</div>
         <div class="ed-slider"><input type="range" min="-100" max="100" value="${edCur[cur.k] || 0}" data-slider="${cur.k}"></div>`;
+    } else if (edTab === 'text') {
+      const tx = edText();
+      P.innerHTML = `
+        <input type="text" class="ed-text-input" data-tfield="t" value="${escapeHtml(tx.t)}" placeholder="Escreva um texto...">
+        <div class="ed-row" style="margin-top:10px">${TEXT_COLORS.map(c =>
+          `<button class="ed-swatch${tx.c === c ? ' active' : ''}" data-tcolor="${c}" style="background:${c}" aria-label="Cor do texto"></button>`
+        ).join('')}</div>
+        <div class="ed-slider"><label>Tamanho</label><input type="range" min="2" max="20" value="${Math.round(tx.s * 100)}" data-tkey="s"></div>
+        <div class="ed-slider"><label>Horizontal</label><input type="range" min="0" max="100" value="${Math.round(tx.x * 100)}" data-tkey="x"></div>
+        <div class="ed-slider"><label>Vertical</label><input type="range" min="0" max="100" value="${Math.round(tx.y * 100)}" data-tkey="y"></div>
+        <div class="ed-row" style="margin-top:10px;justify-content:flex-end"><button class="ed-chip" data-tclear="1">Remover texto</button></div>`;
     } else if (edTab === 'filter') {
       P.innerHTML = `<div class="ed-row ed-frow">
         ${Object.keys(ED_PRESETS).map(k =>
@@ -2610,7 +2700,14 @@
     root.style.setProperty('--thumb-r', tr + 'px');
     root.style.setProperty('--fav', state.favAccent ? acc : '#ff5c7a');
     root.classList.remove('no-motion');
+    root.style.setProperty('--on-accent', onColor(acc));
     root.classList.toggle('no-months', state.months === false);
+  }
+
+  function onColor(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? '#111111' : '#ffffff';
   }
 
   function themeBarStyle(T) {
@@ -2669,7 +2766,7 @@
 
   $('subBack').addEventListener('click', closeSub);
 
-  $('subBody').addEventListener('click', async e => {
+  $('subScreen').addEventListener('click', async e => {
     const t = e.target.closest('[data-theme]');
     if (t) { applyTheme(t.dataset.theme); renderSub(); renderSettings(); return; }
     const b = e.target.closest('[data-icon]');
@@ -2755,6 +2852,472 @@
   $('btnShareV').addEventListener('click', () => shareItems([currentItem()]));
   $('btnSelShare').addEventListener('click', () => shareItems(selectedItems()));
 
+  // ============================================================
+  // Texto no editor de imagens
+  // ============================================================
+  const TEXT_COLORS = ['#ffffff', '#000000', '#facc15', '#ef4444', '#22c55e', '#3b82f6', '#ec4899'];
+  function edText() {
+    return { t: '', s: 0.06, c: '#ffffff', x: 0.5, y: 0.5, ...((edCur && edCur.text) || {}) };
+  }
+  $('edPanel').addEventListener('input', e => {
+    if (!edCur) return;
+    if (e.target.dataset.tfield === 't') preview({ ...edCur, text: { ...edText(), t: e.target.value } });
+    const tk = e.target.dataset.tkey;
+    if (tk) preview({ ...edCur, text: { ...edText(), [tk]: Number(e.target.value) / 100 } });
+  });
+  $('edPanel').addEventListener('change', e => {
+    if (!edCur) return;
+    if (e.target.dataset.tfield === 't') commit({ ...edCur, text: { ...edText(), t: e.target.value } });
+    const tk = e.target.dataset.tkey;
+    if (tk) commit({ ...edCur, text: { ...edText(), [tk]: Number(e.target.value) / 100 } });
+  });
+  $('edPanel').addEventListener('click', e => {
+    if (!edCur) return;
+    const c = e.target.closest('[data-tcolor]');
+    if (c) { commit({ ...edCur, text: { ...edText(), c: c.dataset.tcolor } }); return; }
+    if (e.target.closest('[data-tclear]')) commit({ ...edCur, text: null });
+  });
+
+  // ============================================================
+  // Editor de colagens: várias fotos, tamanhos, presets, zoom, texto e fundo
+  // ============================================================
+  const COL_RATIOS = { '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920] };
+  const COL_PRESETS = [['grade', 'Grade'], ['coluna', 'Coluna'], ['linha', 'Linha'], ['destaque', 'Destaque'], ['topo', 'Faixas']];
+  const COL_BG = ['#000000', '#ffffff', '#1f1f24', '#facc15', '#ec4899', '#3b82f6', '#22c55e'];
+
+  let colImgs = [];
+  let colS = null;
+  let colHits = { cells: [], texts: [], W: 1, H: 1 };
+  let colSel = { cell: -1, text: -1 };
+  let colHist = [];
+  let colIdx = 0;
+  let colTab = 'layout';
+  let colDrag = null;
+  let colPickSel = new Set();
+
+  function chunkArr(a, size) {
+    const out = [];
+    for (let i = 0; i < a.length; i += size) out.push(a.slice(i, i + size));
+    return out;
+  }
+
+  function presetRows(name, n) {
+    const idx = Array.from({ length: n }, (_, i) => i);
+    if (name === 'linha') return [idx];
+    if (name === 'coluna') return idx.map(i => [i]);
+    if (name === 'destaque') return n <= 1 ? [[0]] : [[0], ...chunkArr(idx.slice(1), 2)];
+    if (name === 'topo') {
+      const k = Math.ceil(n / 2);
+      return [idx.slice(0, k), idx.slice(k)].filter(r => r.length);
+    }
+    return chunkArr(idx, Math.ceil(Math.sqrt(n)));
+  }
+
+  function presetSvg(name, n) {
+    const rows = presetRows(name, n);
+    const rects = layoutRects({ rows, rowH: rows.map(() => 1), cells: Array.from({ length: n }, () => ({ cw: 1 })) }, 40, 40, 2);
+    return `<svg viewBox="0 0 40 40">${rects.map(r =>
+      `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="2" fill="currentColor" opacity=".85"/>`).join('')}</svg>`;
+  }
+
+  // Calcula a posição de cada foto (em pixels do canvas) a partir das linhas, pesos e espaçamento
+  function layoutRects(c, W, H, gapPx) {
+    const g = gapPx;
+    const rows = c.rows;
+    const totalH = H - g * (rows.length + 1);
+    const hsum = rows.reduce((a, _, ri) => a + (c.rowH[ri] || 1), 0);
+    let y = g;
+    const out = [];
+    rows.forEach((row, ri) => {
+      const rh = totalH * (c.rowH[ri] || 1) / hsum;
+      const wsum = row.reduce((a, i) => a + (c.cells[i].cw || 1), 0);
+      const totalW = W - g * (row.length + 1);
+      let x = g;
+      row.forEach(i => {
+        const w = totalW * (c.cells[i].cw || 1) / wsum;
+        out.push({ i, x, y, w, h: rh });
+        x += w + g;
+      });
+      y += rh + g;
+    });
+    return out;
+  }
+
+  function colClone() { return JSON.parse(JSON.stringify(colS)); }
+
+  function colCommit() {
+    colHist = colHist.slice(0, colIdx + 1);
+    colHist.push(colClone());
+    colIdx = colHist.length - 1;
+    colUpdateUndo();
+  }
+
+  function colUpdateUndo() {
+    $('colUndo').disabled = colIdx <= 0;
+    $('colRedo').disabled = colIdx >= colHist.length - 1;
+  }
+
+  function colAccent() {
+    return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#7c5cff';
+  }
+
+  // Desenha a colagem inteira em um canvas de largura W
+  function drawCollage(cv, W) {
+    const [BW, BH] = COL_RATIOS[colS.ratio] || [1080, 1080];
+    const H = Math.round(W * BH / BW);
+    cv.width = W;
+    cv.height = H;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = colS.bg || '#000000';
+    ctx.fillRect(0, 0, W, H);
+    const gap = (colS.gap || 0) * W / BW;
+    const rects = layoutRects(colS, W, H, gap);
+    colHits = { cells: [], texts: [], W, H };
+    const accent = colAccent();
+    const lw = Math.max(3, W / 240);
+
+    rects.forEach(r => {
+      const cell = colS.cells[r.i];
+      const img = colImgs[cell.src];
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(r.x, r.y, r.w, r.h);
+      ctx.clip();
+      if (img) {
+        const a = img.naturalWidth / img.naturalHeight;
+        const ra = r.w / r.h;
+        let dw, dh;
+        if (a > ra) { dh = r.h; dw = dh * a; } else { dw = r.w; dh = dw / a; }
+        const z = cell.zoom || 1;
+        dw *= z;
+        dh *= z;
+        const maxX = Math.max(0, (dw - r.w) / 2);
+        const maxY = Math.max(0, (dh - r.h) / 2);
+        const dx = r.x + (r.w - dw) / 2 + Math.max(-1, Math.min(1, cell.px || 0)) * maxX;
+        const dy = r.y + (r.h - dh) / 2 + Math.max(-1, Math.min(1, cell.py || 0)) * maxY;
+        ctx.drawImage(img, dx, dy, dw, dh);
+      }
+      ctx.restore();
+      if (colSel.cell === r.i) {
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = lw;
+        ctx.strokeRect(r.x + lw / 2, r.y + lw / 2, r.w - lw, r.h - lw);
+      }
+      colHits.cells.push({ i: r.i, x: r.x, y: r.y, w: r.w, h: r.h });
+    });
+
+    (colS.texts || []).forEach((tx, ti) => {
+      if (!tx.t) return;
+      const size = Math.max(10, tx.s * W);
+      ctx.font = `bold ${size}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const px = tx.x * W, py = tx.y * H;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(2, size * 0.12);
+      ctx.strokeStyle = 'rgba(0,0,0,.65)';
+      ctx.strokeText(tx.t, px, py);
+      ctx.fillStyle = tx.c || '#ffffff';
+      ctx.fillText(tx.t, px, py);
+      const tw = ctx.measureText(tx.t).width;
+      colHits.texts.push({ i: ti, x: px - tw / 2 - 8, y: py - size / 2 - 8, w: tw + 16, h: size + 16 });
+      if (colSel.text === ti) {
+        ctx.save();
+        ctx.setLineDash([8, 6]);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = Math.max(2, W / 360);
+        ctx.strokeRect(px - tw / 2 - 8, py - size / 2 - 8, tw + 16, size + 16);
+        ctx.restore();
+      }
+    });
+  }
+
+  function colRedraw() {
+    if (!colS) return;
+    drawCollage($('colCanvas'), 900);
+  }
+
+  function renderColPanel() {
+    const P = $('colPanel');
+    document.querySelectorAll('[data-ctab]').forEach(t => t.classList.toggle('active', t.dataset.ctab === colTab));
+    if (!colS) { P.innerHTML = ''; return; }
+
+    if (colTab === 'layout') {
+      const n = colS.cells.length;
+      const curName = colS.preset || 'grade';
+      P.innerHTML = `<div class="col-presets">${COL_PRESETS.map(([k, l]) =>
+        `<button class="col-preset${curName === k ? ' active' : ''}" data-cpreset="${k}">${presetSvg(k, n)}<span class="lbl">${l}</span></button>`
+      ).join('')}</div>`;
+    } else if (colTab === 'size') {
+      if (colSel.cell < 0) {
+        P.innerHTML = '<p style="color:var(--muted);font-size:14px;padding:8px 0;">Toque em uma foto para ajustar o tamanho dela.</p>';
+        return;
+      }
+      const cell = colS.cells[colSel.cell];
+      const ri = colS.rows.findIndex(r => r.includes(colSel.cell));
+      P.innerHTML = `
+        <div class="ed-slider"><label>Largura</label><input type="range" min="30" max="300" value="${Math.round((cell.cw || 1) * 100)}" data-cw="1"></div>
+        <div class="ed-slider"><label>Altura</label><input type="range" min="30" max="300" value="${Math.round((colS.rowH[ri] || 1) * 100)}" data-rh="${ri}"></div>
+        <div class="ed-slider"><label>Zoom</label><input type="range" min="100" max="300" value="${Math.round((cell.zoom || 1) * 100)}" data-zoom="1"></div>`;
+    } else if (colTab === 'text') {
+      const tx = colSel.text >= 0 ? colS.texts[colSel.text] : null;
+      P.innerHTML = `
+        <div class="ed-row"><button class="ed-chip" data-cadd="1">Adicionar texto</button></div>
+        ${tx ? `
+          <input type="text" class="ed-text-input" style="margin-top:10px" data-ctfield="1" value="${escapeHtml(tx.t)}" placeholder="Escreva um texto...">
+          <div class="ed-row" style="margin-top:10px">${COL_BG.slice(0, 1).concat(TEXT_COLORS.slice(0, 6)).map(c =>
+            `<button class="ed-swatch${tx.c === c ? ' active' : ''}" data-ccolor="${c}" style="background:${c}"></button>`).join('')}</div>
+          <div class="ed-slider"><label>Tamanho</label><input type="range" min="2" max="20" value="${Math.round(tx.s * 100)}" data-cts="1"></div>
+          <div class="ed-row" style="margin-top:10px;justify-content:flex-end"><button class="ed-chip" data-cdel="1">Remover texto</button></div>`
+        : '<p style="color:var(--muted);font-size:14px;padding:8px 0;">Adicione um texto e toque nele na colagem para movê-lo.</p>'}`;
+    } else if (colTab === 'style') {
+      P.innerHTML = `
+        <div class="ed-row">${Object.keys(COL_RATIOS).map(k =>
+          `<button class="ed-chip${colS.ratio === k ? ' active' : ''}" data-cratio="${k}">${k}</button>`).join('')}</div>
+        <div class="ed-slider" style="margin-top:10px"><label>Espaço</label><input type="range" min="0" max="40" value="${colS.gap}" data-cgap="1"></div>
+        <div class="ed-row" style="margin-top:10px">${COL_BG.map(c =>
+          `<button class="ed-swatch${colS.bg === c ? ' active' : ''}" data-cbg="${c}" style="background:${c}"></button>`).join('')}</div>`;
+    }
+  }
+
+  function colSetPreset(name) {
+    const n = colS.cells.length;
+    colS.preset = name;
+    colS.rows = presetRows(name, n);
+    colS.rowH = colS.rows.map(() => 1);
+    colS.cells.forEach(c => { c.cw = 1; });
+  }
+
+  function colAfterChange(commitIt) {
+    if (commitIt) colCommit();
+    colRedraw();
+    renderColPanel();
+  }
+
+  function colHistMove() {
+    colS = JSON.parse(JSON.stringify(colHist[colIdx]));
+    colSel = { cell: -1, text: -1 };
+    colUpdateUndo();
+    colRedraw();
+    renderColPanel();
+  }
+
+  function openColPicker(startItem) {
+    const eligible = items.filter(p => p.type === 'image' && !/\.gif$/i.test(p.name));
+    colPickSel = new Set(startItem ? [startItem.id] : []);
+    $('colPickGrid').innerHTML = eligible.map(p =>
+      `<button class="col-pick${colPickSel.has(p.id) ? ' on' : ''}" data-pid="${p.id}"><img src="${p.thumb || p.url}" alt=""></button>`
+    ).join('');
+    $('colPicker').classList.add('open');
+    history.pushState({ overlay: 'colpicker' }, '');
+  }
+
+  function closeColPicker(fromBack) {
+    if (!isOpen('colPicker')) return;
+    $('colPicker').classList.remove('open');
+    if (!fromBack && history.state && history.state.overlay === 'colpicker') history.back();
+  }
+
+  $('colPickGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-pid]');
+    if (!b) return;
+    const id = Number(b.dataset.pid);
+    if (colPickSel.has(id)) colPickSel.delete(id);
+    else if (colPickSel.size < 9) colPickSel.add(id);
+    else { toast('Máximo de 9 fotos'); return; }
+    b.classList.toggle('on', colPickSel.has(id));
+  });
+
+  $('colPickBack').addEventListener('click', () => closeColPicker(false));
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error('Não consegui abrir uma das fotos'));
+      im.src = url;
+    });
+  }
+
+  $('colPickGo').addEventListener('click', async () => {
+    const ids = [...colPickSel];
+    if (!ids.length) { toast('Escolha pelo menos uma foto'); return; }
+    const list = ids.map(id => items.find(p => p.id === id)).filter(Boolean);
+    try {
+      colImgs = await Promise.all(list.map(p => loadImage(p.url)));
+    } catch (e) {
+      toast(errText(e));
+      return;
+    }
+    const n = list.length;
+    colS = {
+      ratio: '1:1', gap: 8, bg: '#000000', preset: 'grade',
+      rows: presetRows('grade', n), rowH: [],
+      cells: list.map((_, i) => ({ src: i, cw: 1, zoom: 1, px: 0, py: 0 })),
+      texts: []
+    };
+    colS.rowH = colS.rows.map(() => 1);
+    colHist = [colClone()];
+    colIdx = 0;
+    colSel = { cell: -1, text: -1 };
+    colTab = 'layout';
+    $('colPicker').classList.remove('open');
+    $('collage').classList.add('open');
+    history.replaceState({ overlay: 'collage' }, '');
+    colUpdateUndo();
+    colRedraw();
+    renderColPanel();
+  });
+
+  function openCollageFor(p) {
+    openColPicker(p);
+  }
+
+  function closeCollage(fromBack) {
+    if (!isOpen('collage')) return;
+    $('collage').classList.remove('open');
+    colS = null;
+    colImgs = [];
+    if (!fromBack && history.state && history.state.overlay === 'collage') history.back();
+  }
+
+  $('colClose').addEventListener('click', () => closeCollage(false));
+  $('colUndo').addEventListener('click', () => { if (colIdx > 0) { colIdx--; colHistMove(); } });
+  $('colRedo').addEventListener('click', () => { if (colIdx < colHist.length - 1) { colIdx++; colHistMove(); } });
+  document.querySelectorAll('[data-ctab]').forEach(t => {
+    t.addEventListener('click', () => { colTab = t.dataset.ctab; renderColPanel(); });
+  });
+
+  function colPoint(e) {
+    const cv = $('colCanvas');
+    const r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * (cv.width / r.width), y: (e.clientY - r.top) * (cv.height / r.height), sx: cv.width / r.width, sy: cv.height / r.height };
+  }
+
+  const colCanvasEl = $('colCanvas');
+  colCanvasEl.addEventListener('pointerdown', e => {
+    if (!colS) return;
+    const pt = colPoint(e);
+    const hitText = [...colHits.texts].reverse().find(b => pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h);
+    if (hitText) {
+      colSel = { cell: -1, text: hitText.i };
+      const tx = colS.texts[hitText.i];
+      colDrag = { type: 'text', ti: hitText.i, sx: pt.x, sy: pt.y, ox: tx.x, oy: tx.y, moved: false };
+    } else {
+      const hitCell = colHits.cells.find(b => pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h);
+      if (hitCell) {
+        colSel = { cell: hitCell.i, text: -1 };
+        const c = colS.cells[hitCell.i];
+        colDrag = { type: 'cell', i: hitCell.i, sx: pt.x, sy: pt.y, px0: c.px || 0, py0: c.py || 0, w: hitCell.w, h: hitCell.h, moved: false };
+      } else {
+        colSel = { cell: -1, text: -1 };
+        colDrag = null;
+      }
+    }
+    colCanvasEl.setPointerCapture(e.pointerId);
+    colRedraw();
+    renderColPanel();
+  });
+
+  colCanvasEl.addEventListener('pointermove', e => {
+    if (!colDrag || !colS) return;
+    const pt = colPoint(e);
+    const dx = pt.x - colDrag.sx, dy = pt.y - colDrag.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 3) colDrag.moved = true;
+    if (colDrag.type === 'cell') {
+      const c = colS.cells[colDrag.i];
+      c.px = Math.max(-1, Math.min(1, colDrag.px0 + dx / (colDrag.w * 0.5)));
+      c.py = Math.max(-1, Math.min(1, colDrag.py0 + dy / (colDrag.h * 0.5)));
+    } else {
+      const tx = colS.texts[colDrag.ti];
+      tx.x = Math.max(0, Math.min(1, colDrag.ox + dx / colHits.W));
+      tx.y = Math.max(0, Math.min(1, colDrag.oy + dy / colHits.H));
+    }
+    colRedraw();
+  });
+
+  function colPointerEnd() {
+    if (colDrag && colDrag.moved) colCommit();
+    colDrag = null;
+  }
+  colCanvasEl.addEventListener('pointerup', colPointerEnd);
+  colCanvasEl.addEventListener('pointercancel', colPointerEnd);
+
+  // Painel de tamanho, texto e estilo
+  $('colPanel').addEventListener('click', e => {
+    if (!colS) return;
+    const pr = e.target.closest('[data-cpreset]');
+    if (pr) { colSetPreset(pr.dataset.cpreset); colAfterChange(true); return; }
+    const ra = e.target.closest('[data-cratio]');
+    if (ra) { colS.ratio = ra.dataset.cratio; colAfterChange(true); return; }
+    const bg = e.target.closest('[data-cbg]');
+    if (bg) { colS.bg = bg.dataset.cbg; colAfterChange(true); return; }
+    const cc = e.target.closest('[data-ccolor]');
+    if (cc && colSel.text >= 0) { colS.texts[colSel.text].c = cc.dataset.ccolor; colAfterChange(true); return; }
+    if (e.target.closest('[data-cadd]')) {
+      colS.texts.push({ t: 'Seu texto', s: 0.07, c: '#ffffff', x: 0.5, y: 0.5 });
+      colSel = { cell: -1, text: colS.texts.length - 1 };
+      colAfterChange(true);
+      return;
+    }
+    if (e.target.closest('[data-cdel]') && colSel.text >= 0) {
+      colS.texts.splice(colSel.text, 1);
+      colSel = { cell: -1, text: -1 };
+      colAfterChange(true);
+    }
+  });
+
+  $('colPanel').addEventListener('input', e => {
+    if (!colS) return;
+    const t = e.target;
+    if (t.dataset.cw && colSel.cell >= 0) { colS.cells[colSel.cell].cw = Number(t.value) / 100; colAfterChange(false); }
+    else if (t.dataset.rh !== undefined && t.dataset.rh !== '') { colS.rowH[Number(t.dataset.rh)] = Number(t.value) / 100; colAfterChange(false); }
+    else if (t.dataset.zoom && colSel.cell >= 0) { colS.cells[colSel.cell].zoom = Number(t.value) / 100; colAfterChange(false); }
+    else if (t.dataset.cgap) { colS.gap = Number(t.value); colAfterChange(false); }
+    else if (t.dataset.cts && colSel.text >= 0) { colS.texts[colSel.text].s = Number(t.value) / 100; colAfterChange(false); }
+    else if (t.dataset.ctfield && colSel.text >= 0) { colS.texts[colSel.text].t = t.value; colRedraw(); }
+  });
+
+  $('colPanel').addEventListener('change', e => {
+    if (!colS) return;
+    const t = e.target;
+    if (t.dataset.cw || t.dataset.rh !== undefined && t.dataset.rh !== '' || t.dataset.zoom || t.dataset.cgap || t.dataset.cts) colCommit();
+    if (t.dataset.ctfield) colCommit();
+  });
+
+  async function saveCollage() {
+    if (!colS) return;
+    const full = document.createElement('canvas');
+    drawCollage(full, 1620);
+    colSel = { cell: -1, text: -1 };
+    const name = `Galeria_colagem_${Date.now()}.jpg`;
+    try {
+      if (isNative()) {
+        await getPlugin().saveCopy({ data: full.toDataURL('image/jpeg', 0.92), name });
+        await nativeLoad();
+      } else {
+        const blob = await new Promise(r => full.toBlob(r, 'image/jpeg', 0.92));
+        items.push({
+          id: nextId++, key: 'file:' + name + ':' + blob.size + ':' + Date.now(),
+          mid: null, bucket: '', name, url: URL.createObjectURL(blob), date: Date.now(), type: 'image'
+        });
+      }
+      closeCollage(false);
+      render();
+      replayClass($('grid'), 'enter');
+      toast('Colagem salva na galeria');
+    } catch (e) {
+      toast('Não consegui salvar: ' + errText(e));
+    }
+  }
+  $('colSave').addEventListener('click', saveCollage);
+
+  $('btnCollage').addEventListener('click', () => {
+    const p = currentItem();
+    if (!p || p.type !== 'image' || /\.gif$/i.test(p.name)) { toast('Colagem só para fotos'); return; }
+    openCollageFor(p);
+  });
+
   // ----- Teclado -----
   document.addEventListener('keydown', e => {
     if (!isOpen('viewer')) return;
@@ -2771,6 +3334,8 @@
   // Ícones e inicialização
   // ============================================================
   $('vcPlay').innerHTML = icon('play');
+  $('btnViewFav').innerHTML = "<svg viewBox=\"0 0 48 48\"><path d=\"M24 5l5.7 11.6 12.8 1.9-9.3 9 2.2 12.8L24 34.3l-11.4 6 2.2-12.8-9.3-9 12.8-1.9z\" fill=\"url(#g)\" stroke=\"#111\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></svg>";
+  $('btnCollage').innerHTML = "<svg viewBox=\"0 0 48 48\"><rect x=\"7\" y=\"7\" width=\"15\" height=\"15\" rx=\"4\" fill=\"url(#g)\" stroke=\"#111\" stroke-width=\"2.5\"/><rect x=\"26\" y=\"7\" width=\"15\" height=\"15\" rx=\"4\" fill=\"url(#g)\" stroke=\"#111\" stroke-width=\"2.5\"/><rect x=\"7\" y=\"26\" width=\"15\" height=\"15\" rx=\"4\" fill=\"url(#g)\" stroke=\"#111\" stroke-width=\"2.5\"/><rect x=\"26\" y=\"26\" width=\"15\" height=\"15\" rx=\"4\" fill=\"url(#g)\" stroke=\"#111\" stroke-width=\"2.5\"/></svg>";
   $('vcCenter').innerHTML = icon('play', 'ic ic-lg');
   $('vcRotate').innerHTML = icon('rotate');
   $('vcFull').innerHTML = icon('fullscreen');
